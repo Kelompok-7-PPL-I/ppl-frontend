@@ -373,3 +373,38 @@ body {
   cursor: not-allowed;
   transform: none;
 }
+
+/* ── UAT: checklist bahan interaktif, tombol beli semua, share, mobile ── */
+.recipe-detail-page .ingredients-progress { font-size: .85rem; color: #2a8a3a; font-weight: 600; margin: -0.5rem 0 0.75rem; }
+.recipe-detail-page .ingredient-item {
+  display: flex; align-items: flex-start; gap: 12px; cursor: pointer; color: #555; line-height: 1.5;
+  padding: 6px 8px; border-radius: 8px; transition: background .15s;
+}
+.recipe-detail-page .ingredient-item:hover { background: #f4faf5; }
+.recipe-detail-page .ingredient-checkbox {
+  flex-shrink: 0; width: 18px; height: 18px; margin-top: 3px; accent-color: #28a745; cursor: pointer;
+}
+.recipe-detail-page .ingredient-item.is-checked .ingredient-text { text-decoration: line-through; color: #aaa; }
+.recipe-detail-page .ingredients-list li { display: block; }
+
+.recipe-detail-page .recipe-bulk-actions { display: flex; gap: .75rem; flex-wrap: wrap; }
+.recipe-detail-page .recipe-bulk-btn {
+  width: auto !important; margin: 0 !important; padding: .75rem 1.25rem !important;
+  font-weight: 700; font-size: .95rem; border-radius: 12px; white-space: nowrap;
+}
+
+.recipe-detail-page .share-pill {
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer; border: 1px solid #e5e7eb;
+  background: #fff; font-family: inherit; font-size: inherit;
+}
+.recipe-detail-page .share-pill:hover { background: #f4faf5; }
+
+@media (max-width: 640px) {
+  .recipe-detail-page { padding: 1rem; }
+  .recipe-detail-page .hero-image-wrapper { height: 220px; }
+  .recipe-detail-page .meta-info { flex-wrap: wrap; gap: .5rem; }
+  .recipe-detail-page .recipe-products-section { padding: 1.25rem; }
+  .recipe-detail-page .recipe-bulk-actions { width: 100%; flex-direction: column; }
+  .recipe-detail-page .recipe-bulk-btn { width: 100% !important; white-space: normal; }
+  .recipe-detail-page .recipe-products-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+}

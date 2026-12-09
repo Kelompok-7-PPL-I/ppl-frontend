@@ -3,8 +3,9 @@ import { getServerSession } from "next-auth";
 import type { Prisma } from "@prisma/client";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { prisma } from "@/lib/prisma";
-import { isPaidStatus, recordPurchaseInteractions } from "@/lib/interactions/server";
+import { isPaidStatus } from "@/lib/interactions/server";
 import { isMidtransPaid } from "@/lib/midtrans";
+import { updateOrderWithStock } from "@/lib/order-payment";
 
 /**
  * PATCH /api/orders/[id]/status
@@ -85,25 +86,9 @@ export async function PATCH(
             return NextResponse.json({ error: "Tidak ada data untuk diupdate" }, { status: 400 });
         }
 
-        const updatedOrder = await prisma.pesanan.update({
-            where: { id_pesanan: idPesanan },
-            data: updateData,
-            include: { item_pesanan: true },
-        });
-
-        if (becomesPaid) {
-            const productIds = updatedOrder.item_pesanan.map((item) => item.id_produk);
-
-            // Kosongkan keranjang dari produk yang baru dibayar
-            if (productIds.length > 0) {
-                await prisma.keranjang.deleteMany({
-                    where: { id_user: updatedOrder.id_user, id_produk: { in: productIds } },
-                });
-            }
-
-            // Catat pembelian untuk rekomendasi (interaksi "purchase")
-            await recordPurchaseInteractions(updatedOrder.id_user, productIds);
-        }
+        // Update status + sesuaikan stok (dipotong saat lunas, dikembalikan saat dibatalkan),
+        // kosongkan keranjang & catat pembelian kalau baru lunas
+        await updateOrderWithStock(idPesanan, updateData);
 
         return NextResponse.json({ success: true });
     } catch (error) {

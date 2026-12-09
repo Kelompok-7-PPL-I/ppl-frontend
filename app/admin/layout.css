@@ -280,3 +280,95 @@
 .logout-item:hover svg {
   color: #1a3a2a;
 }
+
+/* ── Notification bell & popover ───────────────────────────────────── */
+.notif-bell-wrap { position: relative; margin-left: auto; flex-shrink: 0; }
+.notif-bell-wrap .topbar-bell { margin-left: 0; }
+.notif-badge {
+  position: absolute; top: 2px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 9px; background: #e5484d; color: #fff; font-size: 11px; font-weight: 700;
+  line-height: 18px; text-align: center; pointer-events: none;
+}
+.notif-popover {
+  position: absolute; right: 0; top: calc(100% + 8px); width: 340px; max-width: calc(100vw - 24px);
+  max-height: 70vh; overflow-y: auto; background: #fff; border: 1px solid #eee; border-radius: 14px;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, .14); z-index: 1000; font-size: 13px; color: #1a1a1a;
+}
+.notif-popover-head {
+  display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px; font-weight: 700; font-size: 14px;
+}
+.notif-popover-count {
+  background: #e5484d; color: #fff; border-radius: 10px; padding: 1px 8px; font-size: 11px;
+}
+.notif-empty { padding: 18px 16px; color: #777; }
+.notif-summary { padding: 0 8px 8px; border-bottom: 1px solid #f0f0f0; }
+.notif-summary-row {
+  display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 8px; color: inherit; text-decoration: none;
+}
+.notif-summary-row:hover { background: #f6f7f9; }
+.notif-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.notif-summary-label { flex: 1; }
+.notif-section-label {
+  padding: 10px 16px 4px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #999;
+}
+.notif-item {
+  display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 10px 16px; border: none; background: none;
+  text-align: left; cursor: pointer; font: inherit; color: inherit;
+}
+.notif-item:hover { background: #f6f7f9; }
+.notif-item-icon { font-size: 16px; line-height: 1.2; }
+.notif-item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.notif-item-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notif-item-msg { color: #777; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notif-pill {
+  flex-shrink: 0; font-size: 10px; font-weight: 700; color: #e5484d; background: #fdecec; border-radius: 6px; padding: 2px 6px;
+}
+.notif-see-all {
+  display: block; padding: 12px 16px; text-align: center; font-weight: 600; color: #2f7d32;
+  border-top: 1px solid #f0f0f0; text-decoration: none;
+}
+.notif-see-all:hover { background: #f6faf6; }
+
+/* ── Responsive: sidebar jadi drawer di layar kecil ─────────────────── */
+.admin-menu-btn { display: none; }
+.admin-sidebar-backdrop { display: none; }
+
+@media (max-width: 900px) {
+  .admin-content { margin-left: 0; min-width: 0; width: 100%; }
+  .sidebar {
+    transform: translateX(-100%);
+    transition: transform .22s ease;
+    box-shadow: none;
+    z-index: 1100;
+  }
+  .sidebar.open { transform: translateX(0); box-shadow: 8px 0 30px rgba(0,0,0,.25); }
+  .admin-sidebar-backdrop {
+    display: block; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 1050;
+  }
+  .admin-menu-btn {
+    display: flex; align-items: center; justify-content: center;
+    position: fixed; top: 16px; left: 12px; z-index: 1200;
+    width: 42px; height: 42px; border-radius: 12px; border: none;
+    background: #1a3a2a; color: #fff; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.15);
+  }
+  /* beri ruang untuk tombol menu di topbar semua halaman admin */
+  .admin-content .topbar { padding: 16px 12px 16px 64px !important; gap: 10px; }
+  .admin-content .topbar-search { padding-top: 9px; padding-bottom: 9px; font-size: 13px; }
+  /* tap (bukan hover) untuk logout di layar sentuh */
+  .sidebar-user-container:focus-within .admin-logout-dropdown { display: block; }
+}
+@media (max-width: 900px) {
+  .admin-content .products-page,
+  .admin-content .recipes-page { padding: 20px 14px 40px; gap: 18px; min-width: 0; }
+  .admin-content .products-header { flex-wrap: wrap; gap: 12px; }
+  .admin-content .products-header-left h1 { font-size: 22px; }
+  .admin-content .table-card { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .admin-content .pagination-row { flex-direction: column; gap: 10px; align-items: flex-start; }
+  .admin-content .pagination-controls { flex-wrap: wrap; }
+  .admin-content .modal-box { width: calc(100vw - 24px) !important; max-width: calc(100vw - 24px); max-height: 90vh; overflow-y: auto; }
+  .admin-content .form-row { flex-direction: column; grid-template-columns: 1fr; }
+}
+
+/* Tabel lebar di-scroll di dalam kartunya, bukan bikin seluruh halaman melebar */
+.admin-content { min-width: 0; }
+.admin-content .table-card { overflow-x: auto; max-width: 100%; }

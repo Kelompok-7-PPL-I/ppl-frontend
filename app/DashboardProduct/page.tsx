@@ -13,6 +13,9 @@
   import OnboardingAssistant from "@/components/onboarding/OnboardingAssistant";
   import RecommendationShelf from "@/components/recommendations/RecommendationShelf";
   import { useTrackInteraction } from "@/lib/interactions/useTrackInteraction";
+  import { formatUkuran } from "@/lib/format-ukuran";
+  import { promoInfo } from "@/lib/price-display";
+  import AppFooter from "@/components/AppFooter";
 
   // ─── Types ────────────────────────────────────────────────────────────────────
   interface Product {
@@ -21,6 +24,10 @@
     price: number;
     image: string;
     liked: boolean;
+    stok: number;
+    ukuran: string;
+    originalPrice: number | null;
+    discountPct: number;
   }
 
   interface Banner {
@@ -40,8 +47,8 @@
       buttonText: "Temukan",
       link: "/recipes" 
     },
-    { id: 1, title: "DISKON\nSPESIAL", bg: "#1f6e2b" },
-    { id: 2, title: "PENGIRIMAN\nGRATIS", bg: "#329c45" },
+    { id: 1, title: "PROMO\nPANGAN LOKAL", bg: "#1f6e2b", buttonText: "Lihat Promo", link: "#promo" },
+    { id: 2, title: "SAMPAI HARI INI\nSAME DAY & INSTANT", bg: "#329c45" },
   ];
 
   // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -85,59 +92,94 @@
   );
 
   // ─── Components ───────────────────────────────────────────────────────────────
-function ProductCard({ product, onToggleLike }: { product: Product; onToggleLike: (id: number) => void }) {
+function ProductCard({
+  product,
+  onToggleLike,
+  inCart,
+  onAddedToCart,
+}: {
+  product: Product;
+  onToggleLike: (id: number) => void;
+  inCart: boolean;
+  onAddedToCart: (id: number) => void;
+}) {
   const router = useRouter();
   const { toast } = useToast();
-  const handleBuyNow = () => {
-  sessionStorage.setItem(
-    "buyNowItem",
-    JSON.stringify({
-      id: product.id,
-      name: product.name,
-      price: Number(product.price),
-      image: product.image,
-    })
-  );
+  const track = useTrackInteraction();
+  const [adding, setAdding] = useState(false);
+  const habis = product.stok <= 0;
+  const detailHref = `/product/${product.id}`;
 
-  router.push("/checkout?mode=buy-now");
-};
+  // Tambah ke keranjang langsung dari katalog, tanpa harus buka halaman detail
+  const handleAddToCart = async () => {
+    if (habis || adding) return;
+    setAdding(true);
+    try {
+      const res = await fetch("/api/cart", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id_produk: product.id, quantity: 1 }),
+      });
+      if (res.ok) {
+        track("product", product.id, "cart");
+        onAddedToCart(product.id);
+        toast.success("Masuk keranjang", product.name);
+      } else {
+        const err = await res.json().catch(() => null);
+        toast.danger(res.status === 401 ? "Silakan login dulu." : err?.error || "Gagal menambahkan ke keranjang.");
+      }
+    } catch {
+      toast.danger("Terjadi kesalahan sistem.");
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const handleBuyNow = () => {
+    try {
+      sessionStorage.setItem(
+        "buyNowItem",
+        JSON.stringify({ id: product.id, name: product.name, price: Number(product.price), quantity: 1, image: product.image })
+      );
+      router.push("/checkout?mode=buy-now");
+    } catch (err) {
+      console.error(err);
+      toast.danger("Terjadi kesalahan sistem.");
+    }
+  };
 
   return (
-    <div className="product-card">
+    <div className={`product-card ${habis ? "is-out" : ""}`}>
       <div className="card-image-wrap">
-        <Image src={product.image} alt={product.name} fill sizes="(max-width: 768px) 100vw, 33vw" style={{ objectFit: "cover" }} className="card-image" />
+        <Link href={detailHref} aria-label={`Lihat ${product.name}`} className="card-image-link">
+          <Image src={product.image} alt={product.name} fill sizes="(max-width: 768px) 100vw, 33vw" style={{ objectFit: "cover" }} className="card-image" />
+          {habis && <span className="card-badge-out">Stok habis</span>}
+          {!habis && product.discountPct > 0 && <span className="card-badge-promo">-{product.discountPct}%</span>}
+        </Link>
         <button className="like-btn" onClick={() => onToggleLike(product.id)} aria-label="Toggle wishlist">
           <HeartIcon filled={product.liked} />
         </button>
       </div>
       <div className="card-body">
-        <h3 className="card-name">{product.name}</h3>
-        <p className="card-price">{formatRupiah(product.price)}</p>
+        <Link href={detailHref} className="card-name-link">
+          <h3 className="card-name">{product.name}</h3>
+        </Link>
+        {product.originalPrice && <span className="card-price-original">{formatRupiah(product.originalPrice)}</span>}
+        <p className={`card-price ${product.originalPrice ? "is-promo" : ""}`}>
+          {formatRupiah(product.price)}
+          {product.ukuran && <span className="card-unit"> / {product.ukuran}</span>}
+        </p>
         <div className="card-actions">
-          <Link href={`/product/${product.id}`} className="btn-detail">Detail</Link>
-        <button
-          className="btn-buy"
-          onClick={() => {
-            try {
-              sessionStorage.setItem(
-                "buyNowItem",
-                JSON.stringify({
-                  id: product.id,
-                  name: product.name,
-                  price: Number(product.price),
-                  image: product.image,
-                })
-              );
-
-              router.push("/checkout?mode=buy-now");
-            } catch (err) {
-              console.error(err);
-              toast.danger("Terjadi kesalahan sistem.");
-            }
-          }}
-        >
-          Beli Sekarang
-        </button>
+          <button
+            className={`btn-detail btn-add-cart ${inCart ? "is-added" : ""}`}
+            onClick={handleAddToCart}
+            disabled={habis || adding}
+          >
+            {habis ? "Stok habis" : adding ? "Menambahkan…" : inCart ? "✓ Di keranjang" : "+ Keranjang"}
+          </button>
+          <button className="btn-buy" onClick={handleBuyNow} disabled={habis}>
+            Beli
+          </button>
         </div>
       </div>
     </div>
@@ -168,6 +210,22 @@ function ProductCard({ product, onToggleLike }: { product: Product; onToggleLike
     const { data: session, status } = useSession();
     const { toast } = useToast();
     const track = useTrackInteraction();
+
+    // Produk yang sudah ada di keranjang (untuk badge ikon keranjang & status tombol di kartu)
+    const { data: cartIds = [] } = useQuery<number[]>({
+      queryKey: ["cartIds", session?.user?.email],
+      queryFn: async () => {
+        const res = await fetch("/api/cart");
+        if (!res.ok) return [];
+        const items = await res.json();
+        return Array.isArray(items) ? items.map((i: { id_produk: number }) => i.id_produk) : [];
+      },
+      enabled: status === "authenticated",
+    });
+    const handleAddedToCart = (id: number) =>
+      queryClient.setQueryData<number[]>(["cartIds", session?.user?.email], (old = []) =>
+        old.includes(id) ? old : [...old, id]
+      );
 
     // 1. Ambil ID User dari tabel 'pengguna' berdasarkan email session NextAuth
     const { data: userData } = useQuery({
@@ -208,9 +266,13 @@ function ProductCard({ product, onToggleLike }: { product: Product; onToggleLike
         return productsData.map((item: any) => ({
           id: item.id_produk,
           name: item.nama_produk,
-          price: Number(item.harga),
+          price: promoInfo(item).price,
+          originalPrice: promoInfo(item).original,
+          discountPct: promoInfo(item).discountPct,
           image: item.gambar_url,
           liked: favoriteIds.includes(item.id_produk),
+          stok: Number(item.stok) || 0,
+          ukuran: formatUkuran(item.satuan_produk, item.unit_nama),
         }));
       },
       // Re-fetch otomatis saat userId berhasil didapat
@@ -274,26 +336,34 @@ function ProductCard({ product, onToggleLike }: { product: Product; onToggleLike
       router.refresh();
     };
 
-    const nextBanner = () => setActiveBanner((i) => (i + 1) % banners.length);
+    // Banner promo hanya muncul kalau memang ada produk promo
+    const shownBanners = products.some((p) => p.originalPrice) ? banners : banners.filter((b) => b.id !== 1);
+    const safeBanner = activeBanner % shownBanners.length;
+    const nextBanner = () => setActiveBanner((i) => (i + 1) % shownBanners.length);
     const filtered = products.filter((p) => p.name.toLowerCase().includes(search.toLowerCase()));
 
     return (
       <div className="dashboard-root">
         <nav className="navbar">
-          <div className="nav-logo">
+          <Link href="/DashboardProduct" className="nav-logo" aria-label="Beranda Panganesia">
             <Image src="/images/logo.png" alt="Logo" width={48} height={48} style={{ borderRadius: "50%", objectFit: "contain" }} />
-          </div>
+          </Link>
           <div className="search-wrap">
             <input type="text" className="search-input" placeholder="Cari Produk..." value={search} onChange={(e) => setSearch(e.target.value)} />
-            <span className="search-icon-wrap"><SearchIcon /></span>
+            {search ? (
+              <button type="button" className="search-clear" onClick={() => setSearch("")} aria-label="Hapus pencarian">×</button>
+            ) : (
+              <span className="search-icon-wrap"><SearchIcon /></span>
+            )}
           </div>
           <div className="nav-actions">
             <Link href="/recipes" className="nav-link">
               <ChefHatIcon />
               <span className="nav-link-label">Resep</span>
             </Link>
-            <Link href="/cart" className="nav-link">
+            <Link href="/cart" className="nav-link nav-cart">
               <CartIcon />
+              {cartIds.length > 0 && <span className="nav-cart-badge">{cartIds.length}</span>}
               <span className="nav-link-label">Keranjang</span>
             </Link>
             <div className="profile-dropdown-container">
@@ -312,26 +382,26 @@ function ProductCard({ product, onToggleLike }: { product: Product; onToggleLike
         </section>
 
         <section className="banner-section">
-          <div className="banner-card" style={{ background: banners[activeBanner].bg.startsWith('url') ? `${banners[activeBanner].bg} center/cover no-repeat` : banners[activeBanner].bg }}>
-            <div className="banner-content">
+          <div className="banner-card" style={{ background: shownBanners[safeBanner].bg.startsWith('url') ? `${shownBanners[safeBanner].bg} center/cover no-repeat` : shownBanners[safeBanner].bg }}>
+            <div className="banner-content" key={safeBanner}>
               {/* Ganti baris judul banner lama dengan struktur yang lebih bersih ini */}
               <h2 className="banner-title">
-                {banners[activeBanner].title.split('\n').map((line: string, index: number) => (
+                {shownBanners[safeBanner].title.split('\n').map((line: string, index: number) => (
                   <span key={index} className="banner-title-line">
                     {line}
                   </span>
                 ))}
               </h2>
-              {banners[activeBanner].buttonText && (
-                <Link href={banners[activeBanner].link || "#"}><button className="banner-cta-button">{banners[activeBanner].buttonText}</button></Link>
+              {shownBanners[safeBanner].buttonText && (
+                <Link href={shownBanners[safeBanner].link || "#"}><button className="banner-cta-button">{shownBanners[safeBanner].buttonText}</button></Link>
               )}
             </div>
             <button className="banner-arrow banner-arrow-right" onClick={nextBanner}><ChevronRight /></button>
           <div className="banner-dots">
-            {banners.map((_, index) => (
+            {shownBanners.map((_, index) => (
               <button
                 key={index}
-                className={`banner-dot ${index === activeBanner ? 'dot-active' : ''}`}
+                className={`banner-dot ${index === safeBanner ? 'dot-active' : ''}`}
                 onClick={() => setActiveBanner(index)} // Agar titik bisa diklik
                 aria-label={`Go to slide ${index + 1}`}
               />
@@ -347,6 +417,23 @@ function ProductCard({ product, onToggleLike }: { product: Product; onToggleLike
           </div>
         )}
 
+        {!search && products.some((p) => p.originalPrice) && (
+          <section className="products-section promo-section" id="promo">
+            <h2 className="section-title">🔥 Lagi promo</h2>
+            <div className="products-grid">
+              {products.filter((p) => p.originalPrice).map((product) => (
+                <ProductCard
+                  key={`promo-${product.id}`}
+                  product={product}
+                  onToggleLike={handleToggleLike}
+                  inCart={cartIds.includes(product.id)}
+                  onAddedToCart={handleAddedToCart}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
         <section className="products-section">
           {!search && <h2 className="section-title">Semua produk</h2>}
           {isLoading ? (
@@ -358,14 +445,25 @@ function ProductCard({ product, onToggleLike }: { product: Product; onToggleLike
           ) : isError ? (
             <p>Terjadi kesalahan saat memuat data.</p>
           ) : (
+            filtered.length === 0 ? (
+              <p className="empty-search">Produk &quot;{search}&quot; tidak ditemukan.</p>
+            ) : (
             <div className="products-grid">
               {filtered.map((product) => (
-                <ProductCard key={product.id} product={product} onToggleLike={handleToggleLike} />
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  onToggleLike={handleToggleLike}
+                  inCart={cartIds.includes(product.id)}
+                  onAddedToCart={handleAddedToCart}
+                />
               ))}
             </div>
+            )
           )}
         </section>
 
+        <AppFooter />
         <OnboardingAssistant />
       </div>
     );

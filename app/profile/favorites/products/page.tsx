@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { promoInfo } from "@/lib/price-display";
+import { formatUkuran } from "@/lib/format-ukuran";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { createClient } from "@/utils/supabase/client";
@@ -39,7 +41,7 @@ export default function FavoriteProductsPage() {
       if (!userId) return [];
       const { data, error } = await supabase
         .from("favorit_produk")
-        .select(`id_fav, produk:id_produk (id_produk, nama_produk, harga, gambar_url, satuan_produk, unit_nama)`)
+        .select(`id_fav, produk:id_produk (id_produk, nama_produk, harga, harga_promo, is_promo, gambar_url, satuan_produk, unit_nama)`)
         .eq("id_user", userId);
       if (error) throw error;
       return data.map((fav: any) => ({ id_fav: fav.id_fav, ...fav.produk }));
@@ -117,7 +119,7 @@ export default function FavoriteProductsPage() {
                 </div>
                 <div className={styles["card-body"]}>
                   <h3 className={styles["card-name"]}>{product.nama_produk}</h3>
-                  <p className={styles["card-price"]}>{formatRupiah(product.harga)} / {product.satuan_produk} {product.unit_nama}</p>
+                  <p className={styles["card-price"]}>{formatRupiah(promoInfo(product).price)}{formatUkuran(product.satuan_produk, product.unit_nama) ? ` / ${formatUkuran(product.satuan_produk, product.unit_nama)}` : ""}</p>
                   <div className={styles["card-actions"]}>
                     <Link href={`/product/${product.id_produk}`} className={styles["btn-detail"]}>Detail</Link>
                     <Link href="/checkout" className={styles["btn-buy"]}>Beli Sekarang</Link>

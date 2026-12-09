@@ -38,7 +38,8 @@ export default function ToastContainer() {
 
   return (
     <div style={{
-      position: "fixed", top: 20, right: 20, zIndex: 9999,
+      position: "fixed", top: 16, left: "50%", transform: "translateX(-50%)", zIndex: 9999,
+      alignItems: "center",
       display: "flex", flexDirection: "column", gap: 10,
       pointerEvents: "none",
     }}>

@@ -15,14 +15,15 @@
   animation: toastIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* Turun dari atas supaya langsung tertangkap mata */
 @keyframes toastIn {
-  from { transform: translateX(110%); opacity: 0; }
-  to   { transform: translateX(0);    opacity: 1; }
+  from { transform: translateY(-120%); opacity: 0; }
+  to   { transform: translateY(0);     opacity: 1; }
 }
 
 /* ── Type borders & backgrounds ── */
 .toast-info    { border-color: #bfdbfe; background: #eff6ff; }
-.toast-success { border-color: #bbf7d0; background: #f0fdf4; }
+.toast-success { border-color: #4ade80; background: #dcfce7; }
 .toast-warning { border-color: #fde68a; background: #fffbeb; }
 .toast-danger  { border-color: #fecdd3; background: #fff1f2; }
 
@@ -71,3 +72,6 @@
 .toast-progress-success { background: #22c55e; }
 .toast-progress-warning { background: #f59e0b; }
 .toast-progress-danger  { background: #f43f5e; }
+@media (max-width: 640px) {
+  .toast { min-width: 0; width: calc(100vw - 32px); max-width: none; }
+}

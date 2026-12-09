@@ -265,8 +265,14 @@
 }
 
 .add-cart-btn.added {
-  background: #2d6a2d;
-  color: #fff;
+  background: #e3f4e6;
+  border-color: #2a8a3a;
+  color: #1f6e2b;
+}
+.add-cart-btn:disabled,
+.buy-now-btn:disabled {
+  opacity: .55;
+  cursor: not-allowed;
 }
 
 /* Weight Unit Label */

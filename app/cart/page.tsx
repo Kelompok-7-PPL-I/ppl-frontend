@@ -11,13 +11,18 @@ import {
   mdiCartOutline,
 } from "@mdi/js";
 import styles from "./CartPage.module.css";
+import { formatUkuran } from "@/lib/format-ukuran";
 
 interface CartItem {
   id_keranjang: number;
   id_produk: number;
   name: string;
   price: number;
+  originalPrice?: number | null;
   quantity: number;
+  stok: number;
+  satuan_produk: number | null;
+  unit_nama: string | null;
   image: string;
   checked: boolean;
 }
@@ -81,6 +86,10 @@ export default function CartPage() {
     if (!item) return;
 
     const newQty = Math.max(1, item.quantity + delta);
+    if (delta > 0 && newQty > item.stok) {
+      showToast(`Stok ${item.name} tinggal ${item.stok}`);
+      return;
+    }
 
     setCartItems((prev) =>
       prev.map((i) =>
@@ -225,7 +234,15 @@ export default function CartPage() {
                     </div>
 
                     <div className={styles["item-price-unit"]}>
-                      {formatPrice(item.price)} / pcs
+                      {item.originalPrice ? (
+                        <span style={{ textDecoration: "line-through", color: "#aaa", marginRight: 6 }}>{formatPrice(item.originalPrice)}</span>
+                      ) : null}
+                      {formatPrice(item.price)} / {formatUkuran(item.satuan_produk, item.unit_nama) || "pcs"}
+                      {item.stok <= 0 ? (
+                        <span style={{ color: "#e5484d", fontWeight: 600 }}> • Stok habis</span>
+                      ) : item.quantity > item.stok ? (
+                        <span style={{ color: "#e5484d", fontWeight: 600 }}> • Sisa {item.stok}</span>
+                      ) : null}
                     </div>
 
                     <div className={styles["item-controls"]}>
@@ -243,6 +260,7 @@ export default function CartPage() {
                         <button
                           className={styles["qty-btn"]}
                           onClick={() => updateQty(item.id_keranjang, 1)}
+                          disabled={item.quantity >= item.stok}
                         >
                           <Icon path={mdiPlus} size={0.55} />
                         </button>

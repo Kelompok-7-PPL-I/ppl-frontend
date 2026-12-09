@@ -73,7 +73,7 @@ export const authOptions: NextAuthOptions = {
                 id: randomUUID(),
                 email: user.email,
                 nama: user.name ?? user.email.split("@")[0] ?? "User",
-                peran: "user",
+                peran: "customer",
                 password: null,
               },
             });

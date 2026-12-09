@@ -10,6 +10,8 @@ import Link from "next/link";
 import { useTrackInteraction } from "@/lib/interactions/useTrackInteraction";
 import TrackView from "@/lib/interactions/TrackView";
 import "./page.css";
+import { formatUkuran } from "@/lib/format-ukuran";
+import { promoInfo } from "@/lib/price-display";
 
 const formatRupiah = (n: number) =>
   "Rp " + n.toLocaleString("id-ID").replace(/\./g, ".");
@@ -37,9 +39,14 @@ export default function DetailProduct() {
       setProduct({
         id: productData.id_produk,
         name: productData.nama_produk,
-        price: Number(productData.harga),
+        price: promoInfo(productData).price,
+        originalPrice: promoInfo(productData).original,
+        discountPct: promoInfo(productData).discountPct,
         images: productData.gambar_url ? [productData.gambar_url] : [],
         desc: productData.deskripsi,
+        satuan: productData.satuan_produk,
+        stok: Number(productData.stok) || 0,
+        unit: productData.unit_nama,
       });
     }
 
@@ -77,12 +84,13 @@ export default function DetailProduct() {
   const visibleThumbs = images.slice(0, 3);
   const extraCount = images.length - 3;
 
-  // Extract weight unit from description (e.g., "Per 1 kg - ..." -> "1 kg")
-  const descPrefix = product?.desc?.split(" - ")[0] || "";
-  const unitText = descPrefix.replace(/^Per\s+/i, "");
+  // Ukuran/berat diambil dari kolom satuan_produk + unit_nama, bukan di-parse dari deskripsi
+  const unitText = formatUkuran(product?.satuan, product?.unit);
 
   const handleDecrease = () => setQuantity((q) => Math.max(1, q - 1));
-  const handleIncrease = () => setQuantity((q) => q + 1);
+  const stok = product?.stok ?? 0;
+  const habis = !!product && stok <= 0;
+  const handleIncrease = () => setQuantity((q) => Math.min(q + 1, Math.max(1, stok)));
 
   const handleNext = () => {
     if (activeImage < images.length - 1) {
@@ -117,9 +125,15 @@ export default function DetailProduct() {
       if (res.ok) {
         track("product", product.id, "cart");
         setAddedToCart(true);
-        setTimeout(() => setAddedToCart(false), 2000);
+        // Status "sudah ditambahkan" tetap terlihat supaya pembeli tidak menekan berkali-kali
+        toast.success("Masuk keranjang", `${quantity} × ${product.name}`);
       } else {
-        toast.danger("Gagal menambahkan ke keranjang. Pastikan Anda sudah login.");
+        const err = await res.json().catch(() => null);
+        toast.danger(
+          res.status === 401
+            ? "Silakan login dulu untuk menambahkan ke keranjang."
+            : err?.error || "Gagal menambahkan ke keranjang."
+        );
       }
     } catch (err) {
       console.error(err);
@@ -175,7 +189,7 @@ if (!product) {
       <TrackView type="product" id={Number(id)} />
       {/* Header */}
       <header className="detail-header">
-        <div className="logo-wrap">
+        <Link href="/DashboardProduct" className="logo-wrap" aria-label="Beranda Panganesia">
           <Image
             src="/images/logo.png"
             alt="Logo"
@@ -184,10 +198,18 @@ if (!product) {
             className="logo-img"
             priority
           />
+        </Link>
+        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+          <button className="btn-kembali-produk" onClick={() => router.back()}>
+            ← Kembali
+          </button>
+          <Link href="/cart" aria-label="Keranjang" title="Lihat keranjang" style={{ display: "flex", color: "#2a8a3a" }}>
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="9" cy="21" r="1" /><circle cx="20" cy="21" r="1" />
+              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+            </svg>
+          </Link>
         </div>
-        <button className="btn-kembali-produk" onClick={() => router.back()}>
-          ← Kembali
-        </button>
       </header>
 
       {/* Main Content */}
@@ -244,7 +266,19 @@ if (!product) {
         {/* Right: Product Info */}
         <section className="info-section">
           <h1 className="product-name">{product.name}</h1>
-          <p className="product-price">{formatRupiah(product.price)}</p>
+          <p className="product-price" style={product.originalPrice ? { color: "#e5484d" } : undefined}>
+            {formatRupiah(product.price)}
+            {product.originalPrice && (
+              <>
+                <span style={{ fontSize: "0.55em", color: "#aaa", textDecoration: "line-through", marginLeft: 10, fontWeight: 500 }}>
+                  {formatRupiah(product.originalPrice)}
+                </span>
+                <span style={{ fontSize: "0.45em", background: "#e5484d", color: "#fff", borderRadius: 8, padding: "2px 8px", marginLeft: 8, verticalAlign: "middle" }}>
+                  -{product.discountPct}%
+                </span>
+              </>
+            )}
+          </p>
 
           <div className="description-box">
             <p className="description-text">
@@ -274,12 +308,17 @@ if (!product) {
             <button
               className={`add-cart-btn ${addedToCart ? "added" : ""}`}
               onClick={handleAddToCart}
+              disabled={habis}
             >
-              {addedToCart ? "✓ Ditambahkan!" : "Tambah ke Keranjang"}
+              {habis ? "Stok habis" : addedToCart ? "✓ Ada di keranjang • tambah lagi" : "Tambah ke Keranjang"}
             </button>
           </div>
+          <p className="stock-info" style={{ fontSize: 13, color: habis ? "#e5484d" : stok <= 10 ? "#d97706" : "#777", margin: "6px 0 10px" }}>
+            {habis ? "Stok habis" : stok <= 10 ? `Stok tinggal ${stok}` : `Stok: ${stok}`}
+          </p>
           <button
             className="buy-now-btn"
+            disabled={habis}
             onClick={() => {
               try {
                 sessionStorage.setItem(

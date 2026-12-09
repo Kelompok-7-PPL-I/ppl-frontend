@@ -5,6 +5,7 @@ import Link from "next/link";
 import "./page.css";
 import { createBrowserClient } from '@supabase/ssr';
 import { useToast } from "@/app/context/ToastContext";
+import NotificationBell from "@/app/admin/components/NotificationBell";
 
 // 1. Inisialisasi di LUAR komponen (Singleton) 
 // Ini mencegah error "Lock broken" karena instance hanya dibuat satu kali.
@@ -181,6 +182,7 @@ const handleDelete = async () => {
             onChange={e => {setSearch(e.target.value); setCurrentPage(1);}} 
           />
         </div>
+        <NotificationBell />
       </div>
 
       <div className="recipes-page">

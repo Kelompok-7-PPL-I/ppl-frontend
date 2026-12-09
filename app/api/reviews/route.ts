@@ -67,12 +67,33 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: "id_produk, id_item, and rating are required" }, { status: 400 });
         }
 
+        const nilai = Number(rating);
+        if (!Number.isInteger(nilai) || nilai < 1 || nilai > 5) {
+            return NextResponse.json({ error: "Rating harus 1 sampai 5" }, { status: 400 });
+        }
+
+        // Ulasan hanya untuk item dari pesanan milik sendiri yang sudah dibayar
+        const item = await prisma.itemPesanan.findFirst({
+            where: {
+                id_item: Number(id_item),
+                id_produk: Number(id_produk),
+                pesanan: {
+                    id_user: userId,
+                    status_pembayaran: { in: ["dibayar", "Dibayar", "settlement", "capture"] },
+                },
+            },
+            select: { id_item: true },
+        });
+        if (!item) {
+            return NextResponse.json({ error: "Item ini tidak bisa diulas" }, { status: 403 });
+        }
+
         const ulasan = await prisma.ulasan.create({
             data: {
                 id_user: userId,
                 id_produk: Number(id_produk),
                 id_item: Number(id_item),
-                rating: Number(rating),
+                rating: nilai,
                 komentar: komentar || "",
                 is_anonim: is_anonim ?? false,
             }

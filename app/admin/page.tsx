@@ -10,6 +10,7 @@ import {
 } from "recharts";
 import "./page.css";
 import RecommendationDataCard from "@/components/admin/RecommendationDataCard";
+import NotificationBell from "@/app/admin/components/NotificationBell";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 type TabKey = "Produk" | "Pengguna" | "Resep";
@@ -28,7 +29,6 @@ interface LeaderboardUser   { id: string; nama: string | null; email: string; to
 
 // ── Icons ─────────────────────────────────────────────────────────────────────
 const SearchIcon  = () => <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>;
-const BellIcon    = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>;
 const TrendUpIcon = () => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>;
 const BoxIcon     = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>;
 const CartIcon    = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>;
@@ -153,7 +153,7 @@ export default function AdminDashboardPage() {
             onChange={e => setSearch(e.target.value)}
           />
         </div>
-        <button className="topbar-bell" aria-label="Notifications"><BellIcon /></button>
+        <NotificationBell />
       </div>
 
       <div className="dashboard-page">

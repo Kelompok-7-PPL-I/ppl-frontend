@@ -1,3 +1,4 @@
+import { formatUkuran } from "@/lib/format-ukuran";
 import prisma from "@/lib/prisma";
 import { CATEGORY_LABELS, NUTRITION_LABELS, kelompokLabel, labelOf } from "@/lib/food-labels";
 import type { ReasonKind, RecoPage, RecoProduct, RecoRecipe, RecoResponse, RecoSection } from "./types";
@@ -274,7 +275,7 @@ export function rankRecommendations(s: Signals, page: RecoPage): RecoResponse {
     name: p.nama_produk,
     price: Number(p.harga),
     image: p.gambar_url,
-    unit: p.satuan_produk && p.unit_nama ? `${p.satuan_produk} ${p.unit_nama}` : null,
+    unit: formatUkuran(p.satuan_produk, p.unit_nama) || null,
     reason: reason.text,
     reasonKind: reason.kind,
     score: Math.round(score * 100) / 100,

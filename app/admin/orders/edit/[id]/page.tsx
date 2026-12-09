@@ -59,6 +59,20 @@ const MinusIcon   = () => <svg width="15" height="15" viewBox="0 0 24 24" fill="
 const TrashIcon   = () => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>;
 const ChevronLeft = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>;
 
+// Sesuaikan stok di server (pesanan lunas memotong stok). Gagal tidak membatalkan simpan pesanan.
+async function syncStock(id_pesanan: number, before?: { status_pembayaran: string; order_status: string; items: { id_produk: number; kuantitas: number }[] }) {
+  try {
+    const res = await fetch("/api/admin/stock", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id_pesanan, before }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export default function EditOrderPage() {
   const router   = useRouter();
   const params   = useParams();
@@ -82,6 +96,12 @@ export default function EditOrderPage() {
   const [ongkir,         setOngkir]         = useState(0);
 
   const [saving,  setSaving]  = useState(false);
+  // Snapshot kondisi awal pesanan, dipakai menghitung selisih stok setelah disimpan
+  const [initialSnapshot, setInitialSnapshot] = useState<{
+    status_pembayaran: string;
+    order_status: string;
+    items: { id_produk: number; kuantitas: number }[];
+  } | null>(null);
 
   /* ── Load order + items ───────────────────────────────────────────────── */
   useEffect(() => {
@@ -116,6 +136,14 @@ export default function EditOrderPage() {
       }
 
       if (produk) setProdukList(produk);
+
+      if (pesanan) {
+        setInitialSnapshot({
+          status_pembayaran: pesanan.status_pembayaran || "pending",
+          order_status: pesanan.order_status || "",
+          items: (items || []).map((i: any) => ({ id_produk: i.id_produk, kuantitas: i.kuantitas })),
+        });
+      }
 
       setPageLoading(false);
     })();
@@ -184,6 +212,10 @@ export default function EditOrderPage() {
             catatan:    c.catatan || null,
           }]);
         }
+      }
+
+      if (!(await syncStock(order.id_pesanan, initialSnapshot ?? undefined))) {
+        toast.warning("Pesanan tersimpan, tapi stok gagal diperbarui. Cek stok produk secara manual.");
       }
 
       router.refresh();

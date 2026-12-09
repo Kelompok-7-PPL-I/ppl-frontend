@@ -6,6 +6,7 @@ import { createBrowserClient } from '@supabase/ssr';
 import Link from "next/dist/client/link";
 import { useToast } from "@/app/context/ToastContext";
 import { useRouter, usePathname } from "next/navigation";
+import NotificationBell from "@/app/admin/components/NotificationBell";
 
 export const dynamic = 'force-dynamic';
 export const createClient = () =>
@@ -17,6 +18,8 @@ export const createClient = () =>
 interface Order {
   id_pesanan: number;
   id_user: string;
+  pengguna?: { nama: string | null; email: string } | null;
+  order_id?: string;
   tanggal_pesanan: string;
   total_harga: number;
   status_pembayaran: string;
@@ -82,7 +85,7 @@ export default function AdminOrdersPage() {
     setLoading(true);
     const { data, error } = await supabase
       .from('pesanan')
-      .select('*')
+      .select('*, pengguna(nama, email)')
       .order('tanggal_pesanan', { ascending: false });
     if (!error) setOrders(data || []);
     setLoading(false);
@@ -90,12 +93,26 @@ export default function AdminOrdersPage() {
 
   useEffect(() => {
     fetchOrders();
+    // Cocokkan pesanan pending dengan Midtrans (expire → gagal, lunas → dibayar), lalu muat ulang kalau ada yang berubah
+    fetch('/api/admin/orders/sync-payments', { method: 'POST' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => { if (data?.changed > 0) fetchOrders(); })
+      .catch(() => {});
   }, [pathname]);
 
   // ── Order Status inline update ────────────────────────────────────────────
   const handleOrderStatusChange = async (id: number, newStatus: OrderStatus) => {
     setOrders(prev => prev.map(o => o.id_pesanan === id ? { ...o, order_status: newStatus } : o));
-    await supabase.from('pesanan').update({ order_status: newStatus }).eq('id_pesanan', id);
+    // Lewat API supaya stok ikut dikembalikan/dipotong saat pesanan lunas dibatalkan/dipulihkan
+    const res = await fetch(`/api/orders/${id}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ order_status: newStatus }),
+    });
+    if (!res.ok) {
+      toast.danger('Gagal mengubah status pesanan.');
+      fetchOrders();
+    }
   };
 
   // ── Items modal ───────────────────────────────────────────────────────────
@@ -174,7 +191,9 @@ export default function AdminOrdersPage() {
   const closeModal = () => { setIsModalOpen(false); setTargetOrder(null); };
 
   const filtered = orders.filter(o => {
-    const matchSearch = (o.id_pesanan?.toString() || "").includes(search.toLowerCase());
+    const q = search.trim().toLowerCase();
+    const matchSearch = !q || [o.id_pesanan?.toString(), o.order_id, o.pengguna?.nama, o.pengguna?.email]
+      .some((v) => (v || "").toLowerCase().includes(q));
     const matchStatus = statusFilter === "all" || o.status_pembayaran?.toLowerCase() === statusFilter.toLowerCase();
     return matchSearch && matchStatus;
   });
@@ -207,10 +226,11 @@ export default function AdminOrdersPage() {
     <>
       <div className="topbar">
         <div className="topbar-search-wrap">
-          <div className="search-icon-inside"><SearchIcon /></div>
-          <input type="text" placeholder="Cari ID Order..." className="topbar-search"
+          <div className="topbar-search-icon"><SearchIcon /></div>
+          <input type="text" placeholder="Cari ID order, nama, atau email..." className="topbar-search"
             value={search} onChange={(e) => { setSearch(e.target.value); setCurrentPage(1); }} />
         </div>
+        <NotificationBell />
       </div>
 
       <div className="products-page">
@@ -237,7 +257,7 @@ export default function AdminOrdersPage() {
               <tr>
                 <th>No.</th>
                 <th>ID Order</th>
-                <th>ID User</th>
+                <th>Pembeli</th>
                 <th>Total</th>
                 <th>Items</th>
                 <th>Status Bayar</th>
@@ -252,7 +272,10 @@ export default function AdminOrdersPage() {
                 <tr key={o.id_pesanan}>
                   <td>{(safePage - 1) * PER_PAGE + i + 1}.</td>
                   <td className="mono-cell">#{o.id_pesanan}</td>
-                  <td style={{ fontSize: '11px', color: '#666' }}>{o.id_user}</td>
+                  <td title={o.id_user}>
+                    <div style={{ fontWeight: 600, fontSize: '13px' }}>{o.pengguna?.nama || 'Tanpa nama'}</div>
+                    <div style={{ fontSize: '11px', color: '#888' }}>{o.pengguna?.email || o.id_user}</div>
+                  </td>
                   <td className="bold-cell">Rp {o.total_harga?.toLocaleString('id-ID')}</td>
 
                   <td>

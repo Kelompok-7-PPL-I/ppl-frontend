@@ -1,11 +1,14 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { requireAdmin } from '@/lib/require-admin';
 
 export const dynamic = 'force-dynamic';
 
 const STATUS_LUNAS = new Set(['dibayar', 'Dibayar']);
 
 export async function GET() {
+  const denied = await requireAdmin();
+  if (denied) return denied;
   try {
     // Group pesanan lunas by user, sum total_harga & count pesanan
     const grouped = await prisma.pesanan.groupBy({

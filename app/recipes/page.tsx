@@ -9,6 +9,7 @@ import { signOut as nextAuthSignOut } from "next-auth/react";
 import { useSession } from "next-auth/react";
 import Image from "next/image";
 import Link from "next/link";
+import AppFooter from "@/components/AppFooter";
 import { useToast } from "@/app/context/ToastContext";
 import RecommendationShelf from "@/components/recommendations/RecommendationShelf";
 import { useTrackInteraction } from "@/lib/interactions/useTrackInteraction";
@@ -247,10 +248,21 @@ export default function RecipesPage(){
               setCurrentPage(1); // <-- Tambahkan reset disini
             }} 
           />
+          {searchTerm ? (
+            <button
+              type="button"
+              aria-label="Hapus pencarian"
+              onClick={() => { setSearchTerm(""); setCurrentPage(1); }}
+              style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", width: 26, height: 26, borderRadius: "50%", border: "none", background: "#d9dcdf", color: "#444", fontSize: 17, lineHeight: 1, cursor: "pointer" }}
+            >
+              ×
+            </button>
+          ) : (
           <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
+          )}
         </div>
 
         <div className="filter-box">
@@ -337,9 +349,9 @@ export default function RecipesPage(){
               <button onClick={handleLogout} className="dropdown-item">Keluar</button>
             </div>
           </div>
-        <div className="logo-wrapper">
+        <Link href="/DashboardProduct" className="logo-wrapper" aria-label="Beranda Panganesia">
           <Image src="/images/logo.png" alt="Website Logo" width={48} height={48} className="logo-img" />
-        </div>
+        </Link>
       </div>
 
       {/* Page Titles */}
@@ -527,6 +539,7 @@ export default function RecipesPage(){
           </button>
         </div>
       )}
+      <AppFooter />
     </main>
   );
 }

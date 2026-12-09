@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
 import { prisma } from '@/lib/prisma';
+import { expireMidtransTransaction, getMidtransState } from '@/lib/midtrans';
+import { updateOrderWithStock } from '@/lib/order-payment';
 
 export async function PATCH(
     req: NextRequest,
@@ -43,15 +45,34 @@ export async function PATCH(
             return NextResponse.json({ error: 'Pesanan sudah dibatalkan.' }, { status: 400 });
         }
 
-        const sudahBayar =
-            pesanan.status_pembayaran === 'settlement' ||
-            pesanan.status_pembayaran === 'dibayar';
+        const sudahBayar = ['settlement', 'dibayar', 'capture'].includes(
+            (pesanan.status_pembayaran ?? '').toLowerCase()
+        );
 
         if (sudahBayar) {
             return NextResponse.json(
                 { error: 'Pesanan yang sudah dibayar tidak dapat dibatalkan.' },
                 { status: 400 }
             );
+        }
+
+        // Pastikan pembeli belum telanjur membayar di Midtrans, lalu matikan transaksinya
+        // supaya tidak bisa dibayar setelah pesanan dibatalkan.
+        if (pesanan.order_id && !pesanan.order_id.startsWith('ADMIN-')) {
+            const state = await getMidtransState(pesanan.order_id);
+            if (state === 'paid') {
+                await updateOrderWithStock(id_pesanan, { status_pembayaran: 'dibayar', order_status: 'dikemas' });
+                return NextResponse.json(
+                    { error: 'Pembayaran pesanan ini ternyata sudah masuk, jadi tidak bisa dibatalkan.' },
+                    { status: 409 }
+                );
+            }
+            if (state === 'pending' && !(await expireMidtransTransaction(pesanan.order_id))) {
+                return NextResponse.json(
+                    { error: 'Gagal menghubungi Midtrans untuk membatalkan pembayaran. Coba lagi.' },
+                    { status: 502 }
+                );
+            }
         }
 
         await prisma.pesanan.update({

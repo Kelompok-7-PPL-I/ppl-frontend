@@ -4,6 +4,9 @@ import { useState, useEffect, useCallback } from "react";
 import "./page.css";
 import { createClient } from '@/utils/supabase/client';
 import { useToast } from "@/app/context/ToastContext";
+import NotificationBell from "@/app/admin/components/NotificationBell";
+import { LOW_STOCK_THRESHOLD } from "@/lib/stock-config";
+import { formatUkuran } from "@/lib/format-ukuran";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 interface Product {
@@ -18,7 +21,15 @@ interface Product {
   dibuatPada: string;
   kelompok: number | null;
   wilayah: number | null;
+  satuan: number | null;
+  unit: string;
+  hargaPromo: number | null;
 }
+
+// Pilihan satuan untuk kolom unit_nama (ukuran/berat per 1 produk)
+// gr & ml jadi satuan dasar (1 kg ditulis 1000 gr) supaya cocok dengan takaran resep yang dalam gram
+const UNIT_OPTIONS = ["gr", "ml", "pcs", "butir", "buah", "sisir", "ikat", "pack"];
+const fmtUkuran = (satuan: number | null, unit: string) => formatUkuran(satuan, unit);
 
 interface CatalogOptions {
   kelompok: { id: number; nama: string }[];
@@ -42,12 +53,6 @@ const PER_PAGE = 10;
 const SearchIcon = () => (
   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
     <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
-  </svg>
-);
-const BellIcon = () => (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
   </svg>
 );
 const EditIcon = () => (
@@ -104,7 +109,16 @@ export default function AdminProductsPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-  const [stockFilter, setStockFilter] = useState<"all" | "low" | "medium" | "high">("all");
+  const [stockFilter, setStockFilter] = useState<"all" | "menipis" | "low" | "medium" | "high">("all");
+
+  // Link dari notifikasi stok menipis: /admin/products?stok=menipis
+  // Link dari notifikasi bisa juga membawa ?q=<nama produk>
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("stok") === "menipis") setStockFilter("menipis");
+    const q = params.get("q");
+    if (q) setSearch(q);
+  }, []);
 
   const [modalMode, setModalMode] = useState<ModalMode>(null);
   const [editTarget, setEditTarget] = useState<Product | null>(null);
@@ -123,6 +137,10 @@ export default function AdminProductsPage() {
     deskripsi: "",
     kelompok: "",
     wilayah: "",
+    satuan: "",
+    unit: "gr",
+    isPromo: false,
+    hargaPromo: "",
   });
   // Kelompok bahan & asal wilayah dipakai engine rekomendasi
   const [catalogOptions, setCatalogOptions] = useState<CatalogOptions>({ kelompok: [], wilayah: [] });
@@ -154,6 +172,10 @@ export default function AdminProductsPage() {
         dibuatPada: p.dibuat_pada || "",
         kelompok: p.kelompok_bahan_pangan ?? null,
         wilayah: p.id_wilayah ?? null,
+        satuan: p.satuan_produk != null ? Number(p.satuan_produk) : null,
+        unit: p.unit_nama || "gr",
+        isPromo: !!p.is_promo && p.harga_promo != null,
+        hargaPromo: p.harga_promo != null ? Number(p.harga_promo) : null,
       }));
       setProducts(mapped);
     } catch (err) {
@@ -165,44 +187,7 @@ export default function AdminProductsPage() {
 
   useEffect(() => { fetchProducts(); }, [fetchProducts]);
 
-  // ── Sync stok dari pesanan DIBAYAR ─────────────────────────────────────────
-  useEffect(() => {
-    const syncStokFromPaidOrders = async () => {
-      try {
-        const { data: paidItems, error } = await supabase
-          .from("item_pesanan")
-          .select("id_produk, jumlah, pesanan!inner(status_bayar)")
-          .eq("pesanan.status_bayar", "DIBAYAR");
-
-        if (error || !paidItems || paidItems.length === 0) return;
-
-        const soldMap: Record<number, number> = {};
-        paidItems.forEach((item: any) => {
-          soldMap[item.id_produk] = (soldMap[item.id_produk] || 0) + item.jumlah;
-        });
-
-        for (const [idProduk, totalTerjual] of Object.entries(soldMap)) {
-          const { data: prod } = await supabase
-            .from("produk")
-            .select("stok, stok_awal")
-            .eq("id_produk", Number(idProduk))
-            .single();
-
-          if (prod && prod.stok_awal !== undefined) {
-            const newStok = Math.max(0, prod.stok_awal - totalTerjual);
-            await supabase
-              .from("produk")
-              .update({ stok: newStok })
-              .eq("id_produk", Number(idProduk));
-          }
-        }
-      } catch (err) {
-        console.warn("Sync stok error (non-fatal):", err);
-      }
-    };
-
-    syncStokFromPaidOrders();
-  }, [supabase]);
+  // Stok dipotong di server saat pesanan lunas (lihat lib/stock.ts), tidak perlu sync dari sini.
 
   // ── Fetch Ulasan ──────────────────────────────────────────────────────────
   // FIX: column is `tanggal_ulasan` (timestamptz) not `dibuat_pada`
@@ -259,6 +244,13 @@ export default function AdminProductsPage() {
     if (!form.nama.trim()) return toast.warning("Nama produk wajib diisi");
     if (!form.harga || isNaN(Number(form.harga))) return toast.warning("Harga harus berupa angka");
     if (!form.stok || isNaN(Number(form.stok))) return toast.warning("Stok harus berupa angka");
+    if (form.isPromo) {
+      const hp = Number(form.hargaPromo);
+      if (!form.hargaPromo || isNaN(hp) || hp <= 0) return toast.warning("Isi harga promo");
+      if (hp >= Number(form.harga)) return toast.warning("Harga promo harus lebih murah dari harga normal");
+    }
+    if (form.satuan && (!Number.isInteger(Number(form.satuan)) || Number(form.satuan) <= 0))
+      return toast.warning("Ukuran/berat harus berupa bilangan bulat lebih dari 0 (mis. 500 gr, bukan 0.5 kg)");
 
     setIsSubmitting(true);
     try {
@@ -275,6 +267,10 @@ export default function AdminProductsPage() {
         gambar: gambar,
         kelompok: form.kelompok || null,
         wilayah: form.wilayah || null,
+        satuan_produk: form.satuan ? Number(form.satuan) : null,
+        unit_nama: form.unit || "gr",
+        is_promo: form.isPromo,
+        harga_promo: form.isPromo ? Number(form.hargaPromo) : null,
       };
 
       if (modalMode === "edit" && editTarget) {
@@ -323,7 +319,8 @@ export default function AdminProductsPage() {
       p.nama.toLowerCase().includes(search.toLowerCase()) ||
       p.idProd.includes(search);
     let matchStock = true;
-    if (stockFilter === "low") matchStock = p.stok <= 50;
+    if (stockFilter === "menipis") matchStock = p.stok <= LOW_STOCK_THRESHOLD;
+    else if (stockFilter === "low") matchStock = p.stok <= 50;
     else if (stockFilter === "medium") matchStock = p.stok > 50 && p.stok <= 200;
     else if (stockFilter === "high") matchStock = p.stok > 200;
     return matchSearch && matchStock;
@@ -367,7 +364,7 @@ export default function AdminProductsPage() {
             onChange={(e) => { setSearch(e.target.value); setCurrentPage(1); }}
           />
         </div>
-        <button className="topbar-bell" aria-label="Notifikasi"><BellIcon /></button>
+        <NotificationBell />
       </div>
 
       {/* PAGE BODY */}
@@ -383,7 +380,7 @@ export default function AdminProductsPage() {
             <button
               className="btn-tambah"
               onClick={() => {
-                setForm({ nama: "", harga: "", stok: "", deskripsi: "", kelompok: "", wilayah: "" });
+                setForm({ nama: "", harga: "", stok: "", deskripsi: "", kelompok: "", wilayah: "", satuan: "", unit: "gr", isPromo: false, hargaPromo: "" });
                 setSelectedFile(null);
                 setModalMode("add");
               }}
@@ -394,6 +391,7 @@ export default function AdminProductsPage() {
               onChange={(e) => { setStockFilter(e.target.value as any); setCurrentPage(1); }}
             >
               <option value="all">Semua</option>
+              <option value="menipis">⚠ Menipis (≤{LOW_STOCK_THRESHOLD})</option>
               <option value="low">Rendah (≤50)</option>
               <option value="medium">Sedang (51-200)</option>
               <option value="high">Tinggi (&gt;200)</option>
@@ -434,11 +432,26 @@ export default function AdminProductsPage() {
                 <tr key={p.id}>
                   <td>{(safePage - 1) * PER_PAGE + idx + 1}.</td>
                   <td className="td-name">{p.nama}</td>
-                  <td>{fmtRupiah(p.harga)}</td>
+                  <td>
+                    {p.isPromo && p.hargaPromo ? (
+                      <>
+                        <span style={{ color: "#e5484d", fontWeight: 700 }}>{fmtRupiah(p.hargaPromo)}</span>
+                        <div style={{ fontSize: 11.5, color: "#aaa", textDecoration: "line-through" }}>{fmtRupiah(p.harga)}</div>
+                      </>
+                    ) : fmtRupiah(p.harga)}
+                    {fmtUkuran(p.satuan, p.unit) && (
+                      <div style={{ fontSize: 11.5, color: "#888", marginTop: 2 }}>/ {fmtUkuran(p.satuan, p.unit)}</div>
+                    )}
+                  </td>
                   <td>
                     <span className={`stok-badge ${p.stok <= 50 ? "stok-low" : p.stok <= 200 ? "stok-medium" : "stok-high"}`}>
                       {p.stok}
                     </span>
+                    {p.stok <= LOW_STOCK_THRESHOLD && (
+                      <div style={{ fontSize: 11, fontWeight: 600, color: p.stok <= 0 ? "#e5484d" : "#d97706", marginTop: 3 }}>
+                        {p.stok <= 0 ? "Habis" : "⚠ Menipis"}
+                      </div>
+                    )}
                   </td>
                   <td className="td-desc">
                     {p.deskripsi || <span className="td-empty">—</span>}
@@ -471,6 +484,10 @@ export default function AdminProductsPage() {
                             deskripsi: p.deskripsi,
                             kelompok: p.kelompok ? String(p.kelompok) : "",
                             wilayah: p.wilayah ? String(p.wilayah) : "",
+                            satuan: p.satuan ? String(p.satuan) : "",
+                            unit: p.unit || "gr",
+                            isPromo: p.isPromo,
+                            hargaPromo: p.hargaPromo ? String(p.hargaPromo) : "",
                           });
                           setSelectedFile(null);
                           setModalMode("edit");
@@ -569,6 +586,64 @@ export default function AdminProductsPage() {
                   />
                 </div>
               </div>
+
+              <div className="form-row">
+                <div className="form-group">
+                  <label className="form-label" htmlFor="produk-satuan">Ukuran / Berat per Produk</label>
+                  <input
+                    id="produk-satuan"
+                    className="form-input"
+                    type="number"
+                    min="1"
+                    step="1"
+                    placeholder="500"
+                    value={form.satuan}
+                    onChange={(e) => setForm((prev) => ({ ...prev, satuan: e.target.value }))}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="produk-unit">Satuan</label>
+                  <select
+                    id="produk-unit"
+                    className="form-input"
+                    value={form.unit}
+                    onChange={(e) => setForm((prev) => ({ ...prev, unit: e.target.value }))}
+                  >
+                    {(UNIT_OPTIONS.includes(form.unit) ? UNIT_OPTIONS : [form.unit, ...UNIT_OPTIONS]).map((u) => (
+                      <option key={u} value={u}>{u}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="form-row">
+                <div className="form-group">
+                  <label className="form-label" style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+                    <input
+                      type="checkbox"
+                      checked={form.isPromo}
+                      onChange={(e) => setForm((prev) => ({ ...prev, isPromo: e.target.checked }))}
+                    />
+                    Sedang promo
+                  </label>
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="produk-harga-promo">Harga Promo (Rp)</label>
+                  <input
+                    id="produk-harga-promo"
+                    className="form-input"
+                    type="number"
+                    min="1"
+                    placeholder={form.harga ? `< ${form.harga}` : "20000"}
+                    disabled={!form.isPromo}
+                    value={form.hargaPromo}
+                    onChange={(e) => setForm((prev) => ({ ...prev, hargaPromo: e.target.value }))}
+                  />
+                </div>
+              </div>
+
+              <p className="form-hint">
+                Isi dalam gr/ml (1 kg = 1000 gr). Ditampilkan otomatis, mis. Rp25.000 / 1 kg. Tidak perlu ditulis lagi di deskripsi.
+              </p>
 
               <div className="form-row">
                 <div className="form-group">

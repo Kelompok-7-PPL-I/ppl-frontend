@@ -1,5 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
+import IngredientChecklist from "./IngredientChecklist";
+import ShareRecipeButton from "./ShareRecipeButton";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { createClient } from '@/utils/supabase/client';
 import BackButton from "./BackButton";
@@ -30,9 +32,16 @@ export default async function RecipeDetail({ params }: { params: Promise<{ id: s
   // Handling jika resep tidak ditemukan atau error
   if (error || !recipe) {
     return (
-      <div className={`not-found ${plusJakartaSans.className}`}>
-        <h2>Resep tidak ditemukan!</h2>
-        <Link href="/recipes">Kembali ke Daftar Resep</Link>
+      <div
+        className={`not-found ${plusJakartaSans.className}`}
+        style={{ minHeight: "70vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 14, padding: 24, textAlign: "center", color: "#1a1a1a" }}
+      >
+        <div style={{ fontSize: 48 }}>🍲</div>
+        <h2 style={{ fontSize: 22, fontWeight: 800, color: "#062F24" }}>Resep tidak ditemukan</h2>
+        <p style={{ color: "#666", maxWidth: 360 }}>Resep ini mungkin sudah dihapus atau tautannya salah.</p>
+        <Link href="/recipes" style={{ background: "#062F24", color: "#fff", padding: "10px 18px", borderRadius: 12, fontWeight: 600, textDecoration: "none" }}>
+          Kembali ke Daftar Resep
+        </Link>
       </div>
     );
   }
@@ -47,6 +56,7 @@ export default async function RecipeDetail({ params }: { params: Promise<{ id: s
         nama_produk,
         deskripsi,
         harga,
+        harga_promo,
         stok,
         gambar_url,
         is_promo,
@@ -84,7 +94,7 @@ export default async function RecipeDetail({ params }: { params: Promise<{ id: s
       {/* HEADER */}
       <header className="detail-header">
         <BackButton />
-        <div className="logo-wrapper">
+        <Link href="/DashboardProduct" className="logo-wrapper" aria-label="Beranda Panganesia">
           <Image 
             src="/images/logo.png" 
             alt="Logo" 
@@ -92,7 +102,7 @@ export default async function RecipeDetail({ params }: { params: Promise<{ id: s
             height={40} 
             className="logo-img"
           />
-        </div>
+        </Link>
       </header>
 
       {/* HERO IMAGE */}
@@ -126,6 +136,8 @@ export default async function RecipeDetail({ params }: { params: Promise<{ id: s
            </div>
         )}
 
+        <ShareRecipeButton title={recipe.judul_resep} />
+
       </section>
 
       {/* TITLE & DESCRIPTION */}
@@ -155,14 +167,7 @@ export default async function RecipeDetail({ params }: { params: Promise<{ id: s
           <div className="line-divider"></div>
           <h2>ALAT & BAHAN</h2>
         </div>
-        <ul className="ingredients-list">
-          {ingredientsArray.map((item: string, index: number) => (
-            <li key={index}>
-              <span className="checkbox-square"></span>
-              {item.trim()}
-            </li>
-          ))}
-        </ul>
+        <IngredientChecklist items={ingredientsArray} />
       </section>
 
       {/* LANGKAH PEMBUATAN */}

@@ -5,7 +5,7 @@
   width: 100%;
   background: #ffffff;
   font-family: "Plus Jakarta Sans", sans-serif;
-  padding-bottom: 80px;
+  padding-bottom: 0;
 }
 
 /* ── Navbar ── */
@@ -555,3 +555,54 @@
     padding-right: 16px;
   }
 }
+/* ── UAT: kartu produk bisa diklik + tambah keranjang dari katalog ── */
+.nav-logo { display: flex; cursor: pointer; }
+.card-image-link { position: absolute; inset: 0; display: block; border-radius: 20px 20px 0 0; overflow: hidden; }
+.card-name-link { text-decoration: none; color: inherit; }
+.card-name-link:hover .card-name { color: #2a8a3a; }
+.card-unit { font-size: 13px; font-weight: 500; color: #888; }
+.card-badge-out {
+  position: absolute; top: 12px; left: 12px; background: rgba(0,0,0,.72); color: #fff;
+  font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 20px;
+}
+.product-card.is-out .card-image { filter: grayscale(.6); opacity: .8; }
+.btn-add-cart { background: #fff; cursor: pointer; font-family: inherit; transition: background .2s, color .2s, border-color .2s; }
+.btn-add-cart:hover:not(:disabled) { background: #f1f8f2; }
+.btn-add-cart.is-added { background: #e3f4e6; border-color: #2a8a3a; color: #1f6e2b; }
+.btn-buy { cursor: pointer; font-family: inherit; }
+.btn-detail:disabled, .btn-buy:disabled { opacity: .55; cursor: not-allowed; }
+.search-clear {
+  position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+  width: 28px; height: 28px; border-radius: 50%; border: none; background: #d9dcdf; color: #444;
+  font-size: 18px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center;
+}
+.search-clear:hover { background: #c7cbcf; }
+.nav-cart { position: relative; }
+.nav-cart-badge {
+  position: absolute; top: -4px; left: 18px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  background: #e5484d; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
+}
+.empty-search { color: #777; padding: 24px 0; }
+
+/* ── UAT: transisi hero → konten lebih halus ── */
+.hero-text,
+.banner-section {
+  background: linear-gradient(180deg, #f1f8f2 0%, #f7fbf7 70%, #ffffff 100%);
+}
+.hero-text { margin-top: 0; }
+.banner-section { padding-bottom: 48px; }
+.banner-card { box-shadow: 0 12px 32px rgba(20, 83, 45, 0.18); }
+.banner-content { animation: bannerFade .45s ease; }
+@keyframes bannerFade {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.reco-section { padding-top: 16px; }
+.card-badge-promo {
+  position: absolute; top: 12px; left: 12px; background: #e5484d; color: #fff;
+  font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 20px;
+}
+.card-price-original { display: block; font-size: 12.5px; color: #aaa; text-decoration: line-through; margin-bottom: 2px; }
+.card-price.is-promo { color: #e5484d; }
+.promo-section { padding: 0 60px 32px; }
+@media (max-width: 768px) { .promo-section { padding: 0 20px 24px; } }

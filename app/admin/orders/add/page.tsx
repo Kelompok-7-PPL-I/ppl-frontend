@@ -51,6 +51,20 @@ const ChevronLeft = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="
 const UserIcon    = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>;
 const CheckIcon   = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>;
 
+// Sesuaikan stok di server (pesanan lunas memotong stok). Gagal tidak membatalkan simpan pesanan.
+async function syncStock(id_pesanan: number, before?: { status_pembayaran: string; order_status: string; items: { id_produk: number; kuantitas: number }[] }) {
+  try {
+    const res = await fetch("/api/admin/stock", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id_pesanan, before }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export default function AddOrderPage() {
   const { toast } = useToast();
   const router   = useRouter();
@@ -187,6 +201,10 @@ export default function AddOrderPage() {
 
       const { error: iErr } = await supabase.from("item_pesanan").insert(items);
       if (iErr) throw iErr;
+
+      if (!(await syncStock(pesanan.id_pesanan))) {
+        toast.warning("Pesanan tersimpan, tapi stok gagal diperbarui. Cek stok produk secara manual.");
+      }
       
       toast.success("Order berhasil disimpan.");
       router.refresh();

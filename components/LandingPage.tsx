@@ -68,13 +68,18 @@ useEffect(() => {
         }
     ];
 
-    const prevSlide = () => setCurrentIndex(i => i === 0 ? slides.length - 1 : i - 1);
-    const nextSlide = () => setCurrentIndex(i => i === slides.length - 1 ? 0 : i + 1);
+    // Begitu pengunjung menggeser slide sendiri, auto-slide berhenti
+    const [autoPlay, setAutoPlay] = useState(true);
+    const prevSlide = () => { setAutoPlay(false); setCurrentIndex(i => i === 0 ? slides.length - 1 : i - 1); };
+    const nextSlide = () => { setAutoPlay(false); setCurrentIndex(i => i === slides.length - 1 ? 0 : i + 1); };
 
+    // Auto-slide tiap 7 detik, tapi berhenti di slide video supaya video tidak terpotong saat ditonton
     useEffect(() => {
-        const timer = setInterval(nextSlide, 7000);
-        return () => clearInterval(timer);
-    }, []);
+        if (!autoPlay || slides[currentIndex]?.type === "video") return;
+        const timer = setTimeout(() => setCurrentIndex(i => i === slides.length - 1 ? 0 : i + 1), 7000);
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [autoPlay, currentIndex]);
 
     const currentHero = slides[currentIndex];
 
@@ -255,7 +260,7 @@ useEffect(() => {
                                 <button
                                     key={i}
                                     className={`hero-dot ${i === currentIndex ? 'active' : ''}`}
-                                    onClick={() => setCurrentIndex(i)}
+                                    onClick={() => { setAutoPlay(false); setCurrentIndex(i); }}
                                     aria-label={`Slide ${i + 1}`}
                                 />
                             ))}

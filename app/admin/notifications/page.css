@@ -1,0 +1,74 @@
+@import "../products/page.css";
+
+.notif-page {
+  padding: 32px 36px 60px;
+  display: flex; flex-direction: column; gap: 20px;
+  min-height: calc(100vh - 81px); background: #f5f6fa;
+}
+.notif-page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.notif-page-header h1 { font-size: 28px; font-weight: 800; color: #1a1a1a; }
+.notif-page-header p { color: #888; font-size: 14px; margin-top: 4px; max-width: 560px; }
+.notif-refresh {
+  flex-shrink: 0; border: 1px solid #ddd; background: #fff; border-radius: 10px; padding: 9px 14px;
+  font-weight: 600; cursor: pointer; font-family: inherit; color: #1a1a1a;
+}
+.notif-refresh:disabled { opacity: .6; cursor: default; }
+
+.notif-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.notif-card {
+  background: #fff; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px;
+  border-left: 4px solid #ccc; box-shadow: 0 1px 3px rgba(0,0,0,.04);
+}
+.notif-card span { font-size: 13px; color: #666; }
+.notif-card strong { font-size: 26px; }
+.notif-card.green { border-left-color: #2f7d32; } .notif-card.green strong { color: #2f7d32; }
+.notif-card.red { border-left-color: #e5484d; } .notif-card.red strong { color: #e5484d; }
+.notif-card.orange { border-left-color: #d97706; } .notif-card.orange strong { color: #d97706; }
+
+.notif-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.notif-tabs { display: flex; gap: 6px; background: #fff; padding: 4px; border-radius: 12px; }
+.notif-tab {
+  border: none; background: none; padding: 8px 14px; border-radius: 9px; font-weight: 600; font-size: 13px;
+  color: #666; cursor: pointer; display: flex; align-items: center; gap: 6px; font-family: inherit;
+}
+.notif-tab.active { background: #1a3a2a; color: #fff; }
+.notif-tab-count { font-size: 11px; background: rgba(0,0,0,.08); border-radius: 8px; padding: 1px 7px; }
+.notif-tab.active .notif-tab-count { background: rgba(255,255,255,.2); }
+.notif-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.notif-check { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #444; cursor: pointer; }
+.notif-controls select {
+  border: 1px solid #ddd; border-radius: 10px; padding: 8px 12px; background: #fff; font-family: inherit; font-size: 13px; color: #1a1a1a;
+}
+
+.notif-list { display: flex; flex-direction: column; gap: 10px; }
+.notif-list-empty { color: #555; background: #fff; border-radius: 14px; padding: 32px; text-align: center; color: #777; }
+.notif-row {
+  display: flex; align-items: center; gap: 14px; background: #fff; border-radius: 14px; padding: 14px 18px;
+  border: 1px solid #eee;
+}
+.notif-row.important { border-color: #f5c2c2; background: #fffafa; }
+.notif-row-icon { font-size: 22px; }
+.notif-row-body { flex: 1; min-width: 0; }
+.notif-row-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.notif-row-type { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #999; }
+.notif-row-time { font-size: 12px; color: #aaa; margin-left: auto; }
+.notif-row-title { font-weight: 700; font-size: 15px; margin-top: 2px; color: #1a1a1a; }
+.notif-row-msg { color: #666; font-size: 13px; margin-top: 2px; }
+.notif-row-action {
+  flex-shrink: 0; background: #1a3a2a; color: #fff; text-decoration: none; padding: 8px 14px; border-radius: 10px;
+  font-weight: 600; font-size: 13px;
+}
+.notif-row-action:hover { background: #2f5a42; }
+
+@media (max-width: 768px) {
+  .notif-page { padding: 20px 16px 40px; }
+  .notif-page-header { flex-direction: column; }
+  .notif-cards { grid-template-columns: 1fr; gap: 10px; }
+  .notif-card { flex-direction: row; justify-content: space-between; align-items: center; }
+  .notif-card strong { font-size: 20px; }
+  .notif-tabs { width: 100%; }
+  .notif-tab { flex: 1; justify-content: center; }
+  .notif-row { flex-wrap: wrap; }
+  .notif-row-action { width: 100%; text-align: center; }
+  .notif-row-time { margin-left: 0; }
+}

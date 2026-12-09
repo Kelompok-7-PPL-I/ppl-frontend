@@ -1,5 +1,6 @@
 "use client";
 
+import { SHIPPING_OPTIONS } from "@/lib/shipping";
 import React, { useEffect, useState, useRef, Suspense } from "react";
 import Icon from "@mdi/react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -110,6 +111,10 @@ function CheckoutContent() {
   };
   const mode = getCheckoutMode();
   const isReorderMode = mode === "reorder";
+  // Dulu pesanan reorder dibuat saat halaman dibuka (prefetch token). Akibatnya ongkir/catatan yang diubah
+  // sesudahnya tidak ikut, dan setiap buka halaman membuat pesanan "Belum Bayar" baru.
+  // Sekarang reorder lewat alur normal: pesanan baru dibuat saat tombol bayar ditekan.
+  const PREFETCH_REORDER_TOKEN = false;
 
   // Ref untuk menyimpan raw reorder items supaya tidak hilang saat re-render
   const reorderItemsRef = useRef<string | null>(null);
@@ -137,10 +142,7 @@ function CheckoutContent() {
   const [pesananId, setPesananId] = useState<number | null>(null);
   const [isPreparing, setIsPreparing] = useState(false);
 
-  const shippingOptions = [
-    { id: 0, name: "JNE - Reguler", price: 15000, desc: "Arrives 2-3 Days" },
-    { id: 1, name: "J&T Express", price: 12000, desc: "Arrives 2-3 Days" },
-  ];
+  const shippingOptions = SHIPPING_OPTIONS;
 
   const paymentOptions = [
     {
@@ -291,7 +293,7 @@ function CheckoutContent() {
 
   // ── Prefetch token KHUSUS mode reorder ──────────────────────
   useEffect(() => {
-    if (!isReorderMode) return;
+    if (!isReorderMode || !PREFETCH_REORDER_TOKEN) return;
     if (prefetchCalledRef.current) return;
     if (isPreparing) return;
     if (snapToken) return;
@@ -421,8 +423,8 @@ function CheckoutContent() {
       return;
     }
 
-    // ── REORDER: pakai token yang sudah di-prefetch ──────────
-    if (isReorderMode) {
+    // ── REORDER: pakai token yang sudah di-prefetch (nonaktif, lihat PREFETCH_REORDER_TOKEN) ──
+    if (isReorderMode && PREFETCH_REORDER_TOKEN) {
       if (isPreparing || !snapToken) {
         toast.warning("Sistem pembayaran sedang disiapkan, tunggu sebentar lalu coba lagi.");
         return;
@@ -808,10 +810,10 @@ function CheckoutContent() {
                 disabled={
                   subtotal === 0 ||
                   cartItems.length === 0 ||
-                  (isReorderMode ? isPreparing || !snapToken : isLoading)
+                  (isReorderMode && PREFETCH_REORDER_TOKEN ? isPreparing || !snapToken : isLoading)
                 }
               >
-                {isReorderMode
+                {isReorderMode && PREFETCH_REORDER_TOKEN
                   ? isPreparing
                     ? "Menyiapkan Pembayaran..."
                     : snapToken

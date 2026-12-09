@@ -19,7 +19,7 @@ model Pengguna {
   email               String             @unique @db.VarChar
   alamat              String?
   nomor_telp          String?            @db.VarChar
-  peran               String             @default("user") @db.VarChar
+  peran               String             @default("customer") @db.VarChar
   dibuat_pada         DateTime           @default(now()) @db.Timestamptz(6)
   password            String?
   reset_token         String?
@@ -43,6 +43,8 @@ model Produk {
   nama_produk           String                        @db.VarChar
   deskripsi             String?
   harga                 Decimal                       @db.Decimal(12, 2)
+  /// Harga promo (harga coret). Dibaca/ditulis via SQL mentah di lib/pricing.ts & api/products.
+  harga_promo           Decimal?                      @db.Decimal(12, 2)
   stok                  Int                           @default(0)
   gambar_url            String?                       @db.VarChar
   is_promo              Boolean                       @default(false)

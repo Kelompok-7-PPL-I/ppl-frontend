@@ -74,6 +74,10 @@ export default function AdminSidebar() {
   const supabase = createClient();
   const { data: session } = useSession();
   
+  // Mobile: sidebar jadi drawer yang dibuka lewat tombol menu
+  const [mobileOpen, setMobileOpen] = useState(false);
+  useEffect(() => { setMobileOpen(false); }, [pathname]);
+
   // State untuk menyimpan info admin
   const [adminInfo, setAdminInfo] = useState({ nama: "Admin", email: "loading..." });
 
@@ -121,7 +125,23 @@ useEffect(() => {
   };
 
   return (
-    <aside className="sidebar">
+    <>
+    <button
+      className="admin-menu-btn"
+      aria-label={mobileOpen ? "Tutup menu" : "Buka menu"}
+      aria-expanded={mobileOpen}
+      onClick={() => setMobileOpen((o) => !o)}
+    >
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+        {mobileOpen ? (
+          <><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></>
+        ) : (
+          <><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></>
+        )}
+      </svg>
+    </button>
+    {mobileOpen && <div className="admin-sidebar-backdrop" onClick={() => setMobileOpen(false)} />}
+    <aside className={`sidebar ${mobileOpen ? "open" : ""}`}>
       {/* Brand */}
       <div className="sidebar-brand">
         <Image
@@ -185,5 +205,6 @@ useEffect(() => {
         </div>
       </div>
     </aside>
+    </>
   );
 }

@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import "./page.css";
 import { createBrowserClient } from '@supabase/ssr';
 import { useToast } from "@/app/context/ToastContext";
+import NotificationBell from "@/app/admin/components/NotificationBell";
 
 export const createClient = () =>
   createBrowserClient(
@@ -254,6 +255,7 @@ export default function AdminUsersPage() {
             onChange={(e) => { setSearch(e.target.value); setCurrentPage(1); }}
           />
         </div>
+        <NotificationBell />
       </div>
 
       <div className="products-page">

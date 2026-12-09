@@ -2,11 +2,15 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { PAYMENT_EXPIRY_HOURS } from "@/lib/order-payment";
+import { ALLOWED_SHIPPING_COSTS } from "@/lib/shipping";
+import { effectivePrice, getPromoPrices } from "@/lib/pricing";
 
 const Midtrans = require("midtrans-client");
 
 // ── tambah "reorder" ke union type ──────────────────────────────
 type CheckoutMode = "cart" | "selected_cart" | "buy_now" | "reorder" | "recipe_checkout";
+
 
 type CheckoutBodyItem = {
   id?: string | number;
@@ -62,7 +66,7 @@ export async function POST(request: Request) {
 
         return {
           id_produk: idProduk,
-          quantity: Number.isFinite(quantity) && quantity > 0 ? quantity : 1,
+          quantity: Number.isInteger(quantity) && quantity > 0 ? quantity : 1,
           note: item.note || null,
         };
       })
@@ -253,6 +257,38 @@ export async function POST(request: Request) {
       );
     }
 
+    // ── Harga promo ──────────────────────────────────────────────
+    // Produk yang sedang promo dibayar dengan harga promonya (dihitung di server)
+    const promoPrices = await getPromoPrices(checkoutItems.map((item) => item.id_produk));
+    checkoutItems = checkoutItems.map((item) => ({
+      ...item,
+      harga: effectivePrice(item.harga, promoPrices.get(item.id_produk)),
+    }));
+
+    // ── Validasi stok ────────────────────────────────────────────
+    // Stok baru benar-benar dipotong saat pembayaran lunas (lihat /api/orders/[id]/status),
+    // tapi checkout ditolak kalau jumlah yang dibeli melebihi stok yang tersedia.
+    const stokProduk = await prisma.produk.findMany({
+      where: { id_produk: { in: checkoutItems.map((item) => item.id_produk) } },
+      select: { id_produk: true, nama_produk: true, stok: true },
+    });
+    const kurang = checkoutItems
+      .map((item) => {
+        const p = stokProduk.find((s) => s.id_produk === item.id_produk);
+        return p && item.quantity > p.stok ? p : null;
+      })
+      .filter((p): p is NonNullable<typeof p> => p !== null);
+
+    if (kurang.length > 0) {
+      const detail = kurang
+        .map((p) => (p.stok <= 0 ? `${p.nama_produk} (habis)` : `${p.nama_produk} (sisa ${p.stok})`))
+        .join(", ");
+      return NextResponse.json(
+        { error: `Stok tidak cukup: ${detail}`, outOfStock: kurang },
+        { status: 400 }
+      );
+    }
+
     // ── Hitung total — satu sumber kebenaran ─────────────────────
     // subtotal dihitung dari checkoutItems (harga DB × quantity),
     // bukan dari body.subtotal / body.totalAmount yang dikirim client.
@@ -262,7 +298,11 @@ export async function POST(request: Request) {
       0
     );
 
+    // Ongkir divalidasi ke daftar resmi supaya tidak bisa dimanipulasi dari client (mis. ongkir negatif)
     const ongkir = Number(shippingCost) || 0;
+    if (!ALLOWED_SHIPPING_COSTS.includes(ongkir)) {
+      return NextResponse.json({ error: "Pilihan pengiriman tidak valid" }, { status: 400 });
+    }
     const totalAmount = subtotal + ongkir;
 
     // ── Simpan pesanan ke DB ─────────────────────────────────────
@@ -327,9 +367,19 @@ export async function POST(request: Request) {
       callbacks: {
         finish: `${origin}/DashboardProduct`,
       },
+      // Batas waktu bayar; lewat dari ini Midtrans menandai transaksi "expire" → pesanan jadi "gagal"
+      expiry: {
+        unit: "hours",
+        duration: PAYMENT_EXPIRY_HOURS,
+      },
     };
 
     const transaction = await snap.createTransaction(parameter);
+
+    // Simpan token supaya pembeli bisa lanjut bayar dari "Pesanan Saya" kalau popup sempat ditutup
+    await prisma.pesanan
+      .update({ where: { id_pesanan: newOrder.id_pesanan }, data: { snap_token: transaction.token } })
+      .catch((e: unknown) => console.error("Gagal menyimpan snap_token:", e));
 
     return NextResponse.json({
       token: transaction.token,

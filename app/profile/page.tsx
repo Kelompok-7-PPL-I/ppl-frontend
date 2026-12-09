@@ -440,12 +440,13 @@ export default function ProfilePage() {
         </header>
 
         {/* User Card */}
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col sm:flex-row items-center gap-4 sm:gap-6 mb-8 text-center sm:text-left">
-        <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center text-[#064E3B] text-3xl font-bold shrink-0">
+        <div className="relative overflow-hidden bg-gradient-to-r from-[#E8F5E9] via-[#F1F8E9] to-[#FFF8D6] p-6 rounded-2xl shadow-sm border border-[#D9EED9] flex flex-col sm:flex-row items-center gap-4 sm:gap-6 mb-8 text-center sm:text-left">
+        <div className="absolute -right-10 -top-10 w-40 h-40 rounded-full bg-[#FFCC00]/20 pointer-events-none" aria-hidden />
+        <div className="relative w-20 h-20 bg-gradient-to-br from-[#2A8A3A] to-[#14532D] ring-4 ring-[#FFCC00]/70 rounded-full flex items-center justify-center text-white text-3xl font-bold shrink-0 shadow-md">
             {profile?.nama?.charAt(0).toUpperCase() || 'U'}
         </div>
         
-        <div className="flex-1">
+        <div className="relative flex-1">
             <h2 className="text-xl font-bold text-gray-800">{profile?.nama}</h2>
             <p className="text-gray-500 text-xs">
                 Bergabung dengan Panganesia sejak {profile?.dibuat_pada ? new Date(profile.dibuat_pada).toLocaleDateString() : 'Invalid Date'}
@@ -453,10 +454,10 @@ export default function ProfilePage() {
         </div>
 
         {/* BUNGKUS KEDUA STATS DALAM SATU CONTAINER FLEX AGAR SEJAJAR */}
-        <div className="flex items-center h-12 shrink-0">
+        <div className="relative flex items-center h-12 shrink-0 bg-white/70 rounded-xl py-1">
             {/* Kolom Pesanan */}
             <div className="text-center px-6">
-                <p className="text-xl font-black text-[#064E3B] leading-none mb-1">
+                <p className="text-xl font-black text-[#EA7A00] leading-none mb-1">
                     {stats.orders ?? 0}
                 </p>
                 <Link 
@@ -474,7 +475,7 @@ export default function ProfilePage() {
 
             {/* Kolom Ulasan */}
             <div className="text-center px-6">
-                <p className="text-xl font-black text-[#064E3B] leading-none mb-1">
+                <p className="text-xl font-black text-[#2A8A3A] leading-none mb-1">
                     {stats.reviews ?? 0}
                 </p>
                 <Link 
@@ -500,7 +501,7 @@ export default function ProfilePage() {
                 >
                     <Pencil className="w-5 h-5 text-gray-400 transition-colors group-hover:text-green-600" />
                 </button>                
-                <h3 className="font-bold text-gray-800 mb-6">Informasi Pribadi</h3>
+                <h3 className="font-bold text-gray-800 mb-6 flex items-center gap-2"><span className="w-1.5 h-5 rounded-full bg-[#2A8A3A]" aria-hidden />Informasi Pribadi</h3>
                 <div className="space-y-4">
                     <div>
                         <p className="text-[10px] font-bold text-gray-400 uppercase">Nama Lengkap</p>
@@ -519,7 +520,7 @@ export default function ProfilePage() {
 
             {/* Section: Address */}
             <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 relative hover:border-green-500 transition group flex flex-col h-full">
-                <h3 className="font-bold text-gray-800 mb-6">Alamat Pengiriman</h3>
+                <h3 className="font-bold text-gray-800 mb-6 flex items-center gap-2"><span className="w-1.5 h-5 rounded-full bg-[#FFCC00]" aria-hidden />Alamat Pengiriman</h3>
                 <div className="flex-1 space-y-4">
                     {addresses.length > 0 ? (
                         // Cari yang is_utama, kalau tidak ada ambil yang pertama
@@ -930,24 +931,24 @@ export default function ProfilePage() {
 
             {/* NOTIFIKASI SUKSES (TOAST) */}
             {showSuccess && (
-                <div className="fixed bottom-10 left-1/2 -translate-x-1/2 z-[100] animate-in fade-in slide-in-from-bottom-5 duration-300">
-                    <div className="bg-[#064E3B] text-white px-8 py-4 rounded-2xl shadow-2xl flex items-center gap-3 border border-green-400">
+                <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[100] w-[calc(100%-2rem)] max-w-md animate-in fade-in slide-in-from-top-10 duration-500" role="status" aria-live="polite">
+                    <div className="bg-[#DCFCE7] text-[#14532D] px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-3 border-2 border-[#4ADE80]">
                         <span className="text-xl">✅</span>
                         <div className="flex flex-col">
                             <p className="font-bold text-sm">Berhasil!</p>
-                            <p className="text-xs text-green-100">Profil Panganesia kamu telah diperbarui.</p>
+                            <p className="text-xs text-[#166534]">Profil Panganesia kamu telah diperbarui.</p>
                         </div>
                     </div>
                 </div>
             )}
 
             {showDeleteSuccess && (
-                <div className="fixed bottom-10 left-1/2 -translate-x-1/2 z-[100] animate-in fade-in slide-in-from-bottom-5 duration-300">
-                    <div className="bg-[#064E3B] text-white px-8 py-4 rounded-2xl shadow-2xl flex items-center gap-3 border border-green-400">
+                <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[100] w-[calc(100%-2rem)] max-w-md animate-in fade-in slide-in-from-top-10 duration-500" role="status" aria-live="polite">
+                    <div className="bg-[#DCFCE7] text-[#14532D] px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-3 border-2 border-[#4ADE80]">
                         <span className="text-xl">✅</span>
                         <div className="flex flex-col">
                             <p className="font-bold text-sm">Berhasil!</p>
-                            <p className="text-xs text-green-100">Alamat anda berhasil dihapus.</p>
+                            <p className="text-xs text-[#166534]">Alamat anda berhasil dihapus.</p>
                         </div>
                     </div>
                 </div>

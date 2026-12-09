@@ -1,5 +1,7 @@
 "use client";
 
+import { promoInfo } from "@/lib/price-display";
+import { formatUkuran } from "@/lib/format-ukuran";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -21,6 +23,7 @@ interface Product {
   nama_produk: string;
   deskripsi: string | null;
   harga: number;
+  harga_promo?: number | null;
   stok: number;
   gambar_url: string | null;
   is_promo: boolean;
@@ -113,7 +116,7 @@ export default function RecipeProducts({ products }: { products: Product[] }) {
             id_produk: item.id_produk,
             id: item.id_produk,
             name: item.nama_produk,
-            price: item.harga,
+            price: promoInfo(item).price,
             quantity,
             image: item.gambar_url,
           };
@@ -148,7 +151,7 @@ export default function RecipeProducts({ products }: { products: Product[] }) {
       id: product.id_produk,
       id_produk: product.id_produk,
       name: product.nama_produk,
-      price: product.harga,
+      price: promoInfo(product).price,
       quantity,
       image: product.gambar_url,
     };
@@ -220,18 +223,12 @@ export default function RecipeProducts({ products }: { products: Product[] }) {
           Beli bahan-bahan segar langsung dari Panganesia untuk resep ini.
         </p>
 
-        <div className="button-group" style={{ display: "flex", gap: "0.5rem" }}>
+        <div className="button-group recipe-bulk-actions">
 
         <button
           onClick={handleKeranjangkanBahan}
           disabled={isKeranjangBulk}
-          className="recipe-add-cart-btn"
-          style={{
-            width: "auto",
-            padding: "0.5rem 1rem",
-            margin: 0,
-            fontWeight: "bold",
-          }}
+          className="recipe-add-cart-btn recipe-bulk-btn"
         >
           {isKeranjangBulk ? "Mengarahkan..." : "+ Masukkan Semua ke Keranjang"}
         </button>
@@ -239,13 +236,7 @@ export default function RecipeProducts({ products }: { products: Product[] }) {
         <button
           onClick={handleBeliSemuaBahan}
           disabled={isBuyingBulk}
-          className="recipe-buy-now-btn"
-          style={{
-            width: "auto",
-            padding: "0.5rem 1rem",
-            margin: 0,
-            fontWeight: "bold",
-          }}
+          className="recipe-buy-now-btn recipe-bulk-btn"
         >
           {isBuyingBulk ? "Mengarahkan..." : "+ Beli Semua Bahan"}
         </button>
@@ -273,8 +264,8 @@ export default function RecipeProducts({ products }: { products: Product[] }) {
                     style={{ objectFit: "cover" }}
                   />
 
-                  {product.is_promo && (
-                    <span className="promo-badge">PROMO</span>
+                  {promoInfo(product).original && (
+                    <span className="promo-badge">-{promoInfo(product).discountPct}%</span>
                   )}
 
                   {product.stok <= 0 && (
@@ -298,7 +289,12 @@ export default function RecipeProducts({ products }: { products: Product[] }) {
                   style={{ marginBottom: "0.25rem" }}
                 >
                   <span className="recipe-product-price">
-                    {formatRupiah(Number(product.harga))}
+                    {formatRupiah(promoInfo(product).price)}
+                    {promoInfo(product).original && (
+                      <span style={{ textDecoration: "line-through", color: "#aaa", fontSize: "0.8em", marginLeft: 6, fontWeight: 500 }}>
+                        {formatRupiah(promoInfo(product).original as number)}
+                      </span>
+                    )}
                   </span>
                 </div>
 
@@ -312,12 +308,13 @@ export default function RecipeProducts({ products }: { products: Product[] }) {
                   }}
                 >
                   <strong>Butuh:</strong>{" "}
-                  {formatTakaran(Number(product.takaran_resep) || 0)}{" "}
-                  {product.unit_nama}
+                  {formatUkuran(Number(product.takaran_resep) || 0, product.unit_nama) ||
+                    `${formatTakaran(Number(product.takaran_resep) || 0)} ${product.unit_nama}`}
                   <br />
                   <span style={{ fontSize: "0.75rem" }}>
-                    (Beli {quantity} x {formatTakaran(satuanDisplay)}{" "}
-                    {product.unit_nama})
+                    (Beli {quantity} x{" "}
+                    {formatUkuran(satuanDisplay, product.unit_nama) ||
+                      `${formatTakaran(satuanDisplay)} ${product.unit_nama}`})
                   </span>
                 </div>
 

@@ -17,6 +17,8 @@ export default function ProfileLayout({
   const router = useRouter();
   const pathname = usePathname();
   const [isCollapsed, setIsCollapsed] = useState(false);
+  // Menu mobile tertutup secara default supaya konten langsung terlihat
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const { data: profile, isLoading } = useQuery({
     queryKey: ["currentUser"],
@@ -153,34 +155,34 @@ return (
         {/* Tombol Garis Tiga Mobile untuk hide/show menu geser */}
         <Menu 
           className="w-6 h-6 text-white cursor-pointer" 
-          onClick={() => setIsCollapsed(!isCollapsed)} 
+          onClick={() => setMobileMenuOpen(!mobileMenuOpen)} 
         />
       </div>
 
       {/* Konten Menu Dropdown Mobile yang muncul saat tombol garis tiga ditekan */}
       <div className={cn(
         "transition-all duration-300 ease-in-out overflow-hidden w-full bg-[#062F24]",
-        isCollapsed ? "max-h-0 opacity-0" : "max-h-[420px] opacity-100 border-b border-[#084233]"
+        !mobileMenuOpen ? "max-h-0 opacity-0" : "max-h-[420px] opacity-100 border-b border-[#084233]"
       )}>
         {/* Navigasi diatur memanjang ke bawah khusus untuk tampilan mobile agar tidak menumpuk kesamping */}
         <nav className="px-4 py-3 space-y-1.5 flex flex-col">
-          <Link href="/profile" className={getNavClass('/profile')} onClick={() => setIsCollapsed(true)}>
+          <Link href="/profile" className={getNavClass('/profile')} onClick={() => setMobileMenuOpen(false)}>
             <User className="w-4 h-4 shrink-0" />
             <span>Informasi Pribadi</span>
           </Link>
-          <Link href="/profile/orders" className={getNavClass('/profile/orders')} onClick={() => setIsCollapsed(true)}>
+          <Link href="/profile/orders" className={getNavClass('/profile/orders')} onClick={() => setMobileMenuOpen(false)}>
             <ShoppingBag className="w-4 h-4 shrink-0" />
             <span>Lihat Pesanan</span>
           </Link>
-          <Link href="/profile/favorites/products" className={getNavClass('/profile/favorites/products')} onClick={() => setIsCollapsed(true)}>
+          <Link href="/profile/favorites/products" className={getNavClass('/profile/favorites/products')} onClick={() => setMobileMenuOpen(false)}>
             <Heart className="w-4 h-4 shrink-0" />
             <span>Produk Favorit</span>
           </Link>
-          <Link href="/profile/favorites/recipes" className={getNavClass('/profile/favorites/recipes')} onClick={() => setIsCollapsed(true)}>
+          <Link href="/profile/favorites/recipes" className={getNavClass('/profile/favorites/recipes')} onClick={() => setMobileMenuOpen(false)}>
             <Utensils className="w-4 h-4 shrink-0" />
             <span>Resep Favorit</span>
           </Link>
-          <Link href="/profile/preferences" className={getNavClass('/profile/preferences')} onClick={() => setIsCollapsed(true)}>
+          <Link href="/profile/preferences" className={getNavClass('/profile/preferences')} onClick={() => setMobileMenuOpen(false)}>
             <Salad className="w-4 h-4 shrink-0" />
             <span>Preferensi Makanan</span>
           </Link>

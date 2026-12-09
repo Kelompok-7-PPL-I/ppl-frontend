@@ -186,7 +186,8 @@ useEffect(() => {
       }
 
       // Jika berhasil
-      setSuccessMsg("Pendaftaran Berhasil! Cek email kamu untuk info lengkapnya.");
+      // Akun langsung aktif (tidak perlu verifikasi email), jadi arahkan pengguna untuk langsung masuk
+      setSuccessMsg("Akun berhasil dibuat! Kamu bisa langsung masuk — tidak perlu konfirmasi email.");
 
       // Kosongkan form setelah sukses
       setRegData({ firstName: '', lastName: '', email: '', password: '', confirmPassword: '' });

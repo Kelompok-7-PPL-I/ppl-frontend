@@ -7,6 +7,7 @@ import { InvoiceToPrint } from "./components/InvoiceToPrint";
 import { ChevronDown, ChevronUp, X, AlertTriangle, RefreshCcw, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useToast } from "@/app/context/ToastContext";
+import { loadSnap } from "@/lib/load-snap";
 
 import styles from './OrderPage.module.css';
 
@@ -426,6 +427,49 @@ export default function OrdersPage() {
         fetchOrders();
     }, [activeTab, currentPage]);
 
+    // ── LANJUTKAN PEMBAYARAN (popup Midtrans sempat ditutup) ──
+    const [payingId, setPayingId] = useState<number | null>(null);
+    const refreshOrders = async () => {
+        const res = await fetch(`/api/orders?tab=${activeTab}&page=${currentPage}`);
+        const data = await res.json().catch(() => null);
+        if (data?.orders) setOrders(data.orders);
+    };
+    const handlePayNow = async (order: any) => {
+        setPayingId(order.id_pesanan);
+        try {
+            const res = await fetch(`/api/orders/${order.id_pesanan}/pay`, { method: 'POST' });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.token) {
+                if (data?.paid) toast.success(data.error);
+                else toast.danger(data?.error || 'Gagal membuka pembayaran.');
+                await refreshOrders();
+                return;
+            }
+            try {
+                const snap = await loadSnap();
+                snap.pay(data.token, {
+                    onSuccess: async () => {
+                        await fetch(`/api/orders/${order.id_pesanan}/status`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ status: 'dibayar' }),
+                        });
+                        toast.success('Pembayaran berhasil!');
+                        await refreshOrders();
+                    },
+                    onPending: () => toast.warning('Selesaikan pembayaranmu ya!'),
+                    onError: () => toast.danger('Pembayaran gagal.'),
+                    onClose: () => refreshOrders(),
+                });
+            } catch {
+                // Kalau Snap.js gagal dimuat, buka halaman pembayaran Midtrans langsung
+                window.location.href = data.redirect_url;
+            }
+        } finally {
+            setPayingId(null);
+        }
+    };
+
     const handleTabChange = (tab: string) => {
         setActiveTab(tab);
         setCurrentPage(1);
@@ -477,14 +521,17 @@ export default function OrdersPage() {
     };
 
     const getStatusUI = (order: any) => {
-        const sudahBayar = 
-            order.status_pembayaran === "dibayar" ||
-            order.status_pembayaran === "settlement" ||
-            order.status_pembayaran === "capture";
+        const bayar = String(order.status_pembayaran ?? "").toLowerCase();
+        const sudahBayar = bayar === "dibayar" || bayar === "settlement" || bayar === "capture";
 
         // Dibatalkan — prioritas tertinggi
         if (order.order_status === 'dibatalkan') {
             return { label: "DIBATALKAN", color: "text-red", bg: "bg-red", icon: <CancelIcon />, status: 'cancelled' };
+        }
+
+        // Pembayaran gagal / waktu bayar habis
+        if (!sudahBayar && bayar === 'gagal') {
+            return { label: "PEMBAYARAN GAGAL", color: "text-red", bg: "bg-red", icon: <CancelIcon />, status: 'payment_failed' };
         }
 
         // Belum bayar
@@ -601,7 +648,7 @@ export default function OrdersPage() {
                                         </div>
                                     )}
                                     {/* Tampilkan info refund jika pesanan pernah dibayar */}
-                                    {(selectedOrder.status_pembayaran === 'settlement' || selectedOrder.status_pembayaran === 'dibayar') && (
+                                    {['settlement', 'dibayar', 'capture'].includes(String(selectedOrder.status_pembayaran).toLowerCase()) && (
                                         <div className="mt-3 pt-3 border-t border-red-200 space-y-1.5">
                                             <p className="text-[11px] font-bold text-blue-700">Pengembalian Dana</p>
                                             <div className="flex justify-between text-[12px]">
@@ -716,7 +763,13 @@ export default function OrdersPage() {
                                             >
                                                 Batalkan
                                             </button>
-                                            <button className={`${styles.btn} ${styles['btn-solid-green']}`}>Bayar Sekarang</button>
+                                            <button
+                                                className={`${styles.btn} ${styles['btn-solid-green']}`}
+                                                onClick={() => handlePayNow(order)}
+                                                disabled={payingId === order.id_pesanan}
+                                            >
+                                                {payingId === order.id_pesanan ? 'Membuka…' : 'Bayar Sekarang'}
+                                            </button>
                                         </>
                                     )}
 
@@ -783,6 +836,24 @@ export default function OrdersPage() {
                                                 onClick={() => handleReorder(order)}
                                             >
                                                 Beli Lagi
+                                            </button>
+                                        </>
+                                    )}
+
+                                    {/* ── PEMBAYARAN GAGAL / KEDALUWARSA ── */}
+                                    {ui.status === 'payment_failed' && (
+                                        <>
+                                            <button
+                                                onClick={() => openDetail(order)}
+                                                className={`${styles.btn} ${styles['btn-outline-gray']}`}
+                                            >
+                                                Detail Pesanan
+                                            </button>
+                                            <button
+                                                className={`${styles.btn} ${styles['btn-solid-green']}`}
+                                                onClick={() => handleReorder(order)}
+                                            >
+                                                Pesan Ulang
                                             </button>
                                         </>
                                     )}
