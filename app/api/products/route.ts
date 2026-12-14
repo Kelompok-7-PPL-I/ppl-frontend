@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
 import prisma from '@/lib/prisma';
 import { vectorizeProduct } from '@/lib/recommendation/vectorizer';
+import { parseFilterProduk } from '@/lib/produk-filter';
 
 export const dynamic = 'force-dynamic';
 
@@ -57,10 +58,14 @@ async function requireAdmin(): Promise<NextResponse | null> {
 const refreshVector = (id: number) =>
     vectorizeProduct(id).catch((e) => console.error('Gagal vectorize produk:', e));
 
-export async function GET() {
+export async function GET(req: Request) {
+    const filter = parseFilterProduk(new URL(req.url).searchParams);
+    if (!filter.ok) return NextResponse.json({error: filter.error}, {status: 400});
+
     try {
         // 1. Coba ambil data pakai Prisma
         const products = await prisma.produk.findMany({
+            where: filter.where,
             orderBy: { id_produk: 'desc' }
         });
         const promoRows = await prisma.$queryRaw<{ id_produk: number; harga_promo: unknown }[]>`
