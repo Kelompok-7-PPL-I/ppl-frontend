@@ -10,7 +10,7 @@ export async function GET(request: Request) {
         if (!session || !session.user || !(session.user as any).id) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
-        
+
         const userId = (session.user as any).id;
 
         const cartItems = await prisma.keranjang.findMany({
@@ -57,8 +57,8 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: "Jumlah tidak valid" }, { status: 400 });
         }
 
-        const produk = await prisma.produk.findUnique({ where: { id_produk }, select: { stok: true } });
-        if (!produk) return NextResponse.json({ error: "Produk tidak ditemukan" }, { status: 404 });
+        const produk = await prisma.produk.findUnique({ where: { id_produk }, select: { stok: true, dihapus_pada: true } });
+        if (!produk || produk.dihapus_pada) return NextResponse.json({ error: "Produk tidak ditemukan" }, { status: 404 });
         if (produk.stok <= 0) return NextResponse.json({ error: "Stok produk habis" }, { status: 400 });
 
         // Cek jika produk sudah ada di keranjang
@@ -102,7 +102,7 @@ export async function PUT(request: Request) {
         if (!session || !session.user || !(session.user as any).id) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
-        
+
         const { id_keranjang, quantity } = await request.json();
         const qty = Number(quantity);
 

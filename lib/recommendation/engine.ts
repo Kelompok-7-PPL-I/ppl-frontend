@@ -177,6 +177,7 @@ export async function recommendProducts(userId: string | null, limit = 5): Promi
 
     const [products, vectors] = await Promise.all([
         prisma.produk.findMany({
+            where: { dihapus_pada: null },
             select: {
                 id_produk: true,
                 nama_produk: true,

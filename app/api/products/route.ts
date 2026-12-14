@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
 import prisma from '@/lib/prisma';
 import { vectorizeProduct } from '@/lib/recommendation/vectorizer';
+import { AKTIF, parseId } from '@/lib/soft-delete';
 
 export const dynamic = 'force-dynamic';
 
@@ -57,20 +58,65 @@ async function requireAdmin(): Promise<NextResponse | null> {
 const refreshVector = (id: number) =>
     vectorizeProduct(id).catch((e) => console.error('Gagal vectorize produk:', e));
 
-export async function GET() {
+export async function GET(req?: Request) {
     try {
-        // 1. Coba ambil data pakai Prisma
-        const products = await prisma.produk.findMany({
-            orderBy: { id_produk: 'desc' }
-        });
-        const promoRows = await prisma.$queryRaw<{ id_produk: number; harga_promo: unknown }[]>`
-            SELECT id_produk, harga_promo FROM "public"."produk" WHERE harga_promo IS NOT NULL`;
+        const sp = req ? new URL(req.url).searchParams : new URLSearchParams();
+
+        if (!hasListParams(sp)) {
+            const products = await prisma.produk.findMany({
+                where: AKTIF,
+                orderBy: { id_produk: 'desc' }
+            });
+            const promoRows = await prisma.$queryRaw<{ id_produk: number; harga_promo: unknown }[]>`
+                SELECT id_produk, harga_promo FROM "public"."produk" WHERE harga_promo IS NOT NULL`;
+            const promoMap = new Map(promoRows.map((r) => [r.id_produk, Number(r.harga_promo)]));
+            return NextResponse.json(products.map((p) => ({ ...p, harga_promo: promoMap.get(p.id_produk) ?? null })));
+        }
+
+        const parsed = parseListQuery(sp);
+        if (!parsed.ok) {
+            return NextResponse.json({ error: parsed.error }, { status: 400 });
+        }
+        const { q, urut, page, limit } = parsed.value;
+
+        const where = q
+            ? {
+                ...AKTIF,
+                OR: [
+                    { nama_produk: { contains: q, mode: 'insensitive' as const } },
+                    { deskripsi: { contains: q, mode: 'insensitive' as const } },
+                ],
+            }
+            : { ...AKTIF };
+        const orderBy =
+            urut === 'nama'
+                ? [{ nama_produk: 'asc' as const }, { id_produk: 'asc' as const }]
+                : [{ dibuat_pada: 'desc' as const }, { id_produk: 'desc' as const }];
+
+        const [total, products] = await Promise.all([
+            prisma.produk.count({ where }),
+            prisma.produk.findMany({ where, orderBy, skip: (page - 1) * limit, take: limit }),
+        ]);
+
+        const ids = products.map((p) => p.id_produk);
+        const promoRows = ids.length
+            ? await prisma.$queryRaw<{ id_produk: number; harga_promo: unknown }[]>`
+                SELECT id_produk, harga_promo FROM "public"."produk"
+                WHERE harga_promo IS NOT NULL AND id_produk = ANY(${ids}::int[])`
+            : [];
         const promoMap = new Map(promoRows.map((r) => [r.id_produk, Number(r.harga_promo)]));
 
-        // 2. KASIH LOG: Cek di terminal VS Code kamu, muncul gak angkanya?
-        console.log("Jumlah produk ditemukan Prisma:", products.length);
-
-        return NextResponse.json(products.map((p) => ({ ...p, harga_promo: promoMap.get(p.id_produk) ?? null })));
+        return NextResponse.json({
+            data: products.map((p) => ({ ...p, harga_promo: promoMap.get(p.id_produk) ?? null })),
+            meta: {
+                total,
+                page,
+                limit,
+                totalPages: Math.ceil(total / limit),
+                hasNext: page * limit < total,
+                hasPrev: page > 1,
+            },
+        });
     } catch (error: any) {
         console.error("Prisma Error:", error.message);
         return NextResponse.json({ error: error.message }, { status: 500 });
@@ -137,11 +183,23 @@ export async function DELETE(req: Request) {
     const denied = await requireAdmin();
     if (denied) return denied;
     try {
-        const url = new URL(req.url);
-        const id = url.searchParams.get("id");
-        if (!id) throw new Error("ID tidak valid");
-        await prisma.produk.delete({
-            where: { id_produk: Number(id) }
+        const id = parseId(new URL(req.url).searchParams.get("id"));
+        if (id === null) {
+            return NextResponse.json({ error: "ID tidak valid" }, { status: 400 });
+        }
+
+        // Soft delete: produk yang sudah terhapus diperlakukan seperti tidak ada
+        const produk = await prisma.produk.findUnique({
+            where: { id_produk: id },
+            select: { id_produk: true, dihapus_pada: true },
+        });
+        if (!produk || produk.dihapus_pada !== null) {
+            return NextResponse.json({ error: "Produk tidak ditemukan" }, { status: 404 });
+        }
+
+        await prisma.produk.update({
+            where: { id_produk: id },
+            data: { dihapus_pada: new Date() },
         });
         return NextResponse.json({ success: true });
     } catch (error: any) {

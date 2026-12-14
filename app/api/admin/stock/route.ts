@@ -25,7 +25,7 @@ export async function GET() {
   if (denied) return denied;
   try {
     const products = await prisma.produk.findMany({
-      where: { stok: { lte: LOW_STOCK_THRESHOLD } },
+      where: { dihapus_pada: null, stok: { lte: LOW_STOCK_THRESHOLD } },
       select: { id_produk: true, nama_produk: true, stok: true, satuan_produk: true, unit_nama: true },
       orderBy: { stok: "asc" },
     });

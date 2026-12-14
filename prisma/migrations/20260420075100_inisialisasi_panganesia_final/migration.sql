@@ -158,3 +158,7 @@ ALTER TABLE "ulasan" ADD CONSTRAINT "ulasan_id_user_fkey" FOREIGN KEY ("id_user"
 
 -- AddForeignKey
 ALTER TABLE "ulasan" ADD CONSTRAINT "ulasan_id_produk_fkey" FOREIGN KEY ("id_produk") REFERENCES "produk"("id_produk") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE "produk" ADD COLUMN "dihapus_pada" TIMESTAMPTZ(6);
+
+CREATE INDEX "produk_dihapus_paada_idx" ON "produk"("dihapus_pada");

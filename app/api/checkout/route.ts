@@ -149,7 +149,7 @@ export async function POST(request: Request) {
       const buyNowProductIds = requestedItems.map((item) => item.id_produk);
 
       const products = await prisma.produk.findMany({
-        where: { id_produk: { in: buyNowProductIds } },
+        where: { id_produk: { in: buyNowProductIds }, dihapus_pada: null },
       });
 
       if (products.length === 0) {
@@ -269,7 +269,7 @@ export async function POST(request: Request) {
     // Stok baru benar-benar dipotong saat pembayaran lunas (lihat /api/orders/[id]/status),
     // tapi checkout ditolak kalau jumlah yang dibeli melebihi stok yang tersedia.
     const stokProduk = await prisma.produk.findMany({
-      where: { id_produk: { in: checkoutItems.map((item) => item.id_produk) } },
+      where: { id_produk: { in: checkoutItems.map((item) => item.id_produk) }, dihapus_pada: null },
       select: { id_produk: true, nama_produk: true, stok: true },
     });
     const kurang = checkoutItems
@@ -360,7 +360,7 @@ export async function POST(request: Request) {
         email: userDetails?.email || "customer@example.com",
         phone:
           userDetails?.nomor_telp &&
-          userDetails.nomor_telp !== "Nomor belum diatur"
+            userDetails.nomor_telp !== "Nomor belum diatur"
             ? userDetails.nomor_telp
             : "081234567890",
       },

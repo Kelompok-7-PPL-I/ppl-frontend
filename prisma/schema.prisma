@@ -54,6 +54,7 @@ model Produk {
   id_wilayah            Int?
   informasi_gizi        String?
   kelompok_bahan_pangan Int?
+  dihapus_pada          DateTime?                     @db.Timestamptz(6)
   wilayah               Wilayah?                      @relation(fields: [id_wilayah], references: [id_wilayah])
   kelompok              KelompokBahanPangan?          @relation(fields: [kelompok_bahan_pangan], references: [id])
   favorit               FavoritProduk[]
@@ -63,6 +64,7 @@ model Produk {
   ulasan                Ulasan[]
   avoided_by            UserPreferenceAvoidedProduk[]
 
+  @@index([dihapus_pada])
   @@map("produk")
   @@schema("public")
 }

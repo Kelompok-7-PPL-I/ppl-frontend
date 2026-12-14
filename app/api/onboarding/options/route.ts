@@ -13,6 +13,7 @@ export async function GET() {
         orderBy: { id: "asc" },
       }),
       prisma.produk.findMany({
+        where: { dihapus_pada: null },
         select: { id_produk: true, nama_produk: true, kelompok_bahan_pangan: true },
         orderBy: { nama_produk: "asc" },
       }),

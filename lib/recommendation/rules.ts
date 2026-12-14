@@ -99,6 +99,7 @@ export async function loadSignals(userId: string, { useEngine = true }: { useEng
   const [pref, products, recipes, purchases, favRecipes, favProducts, sold, recipeFavCounts, interactions] = await Promise.all([
     prisma.userPreference.findUnique({ where: { id_user: userId }, include: { kelompok: true, avoided_produk: true } }),
     prisma.produk.findMany({
+      where: { dihapus_pada: null },
       select: {
         id_produk: true,
         nama_produk: true,
@@ -148,11 +149,11 @@ export async function loadSignals(userId: string, { useEngine = true }: { useEng
   const engine = !useEngine
     ? null
     : await Promise.all([recommendProducts(userId, 40), recommendRecipes(userId, 30)])
-        .then(([products, recipes]) => ({ products, recipes }))
-        .catch((e) => {
-          console.error("Engine vektor gagal, pakai aturan:", e);
-          return null;
-        });
+      .then(([products, recipes]) => ({ products, recipes }))
+      .catch((e) => {
+        console.error("Engine vektor gagal, pakai aturan:", e);
+        return null;
+      });
   const [profileRow, itemVectorRows] = await Promise.all([
     prisma.userProfileVector.findUnique({ where: { id_user: userId }, select: { vector: true } }),
     prisma.itemVector.findMany({ select: { item_id: true, item_type: true, vector: true } }),
