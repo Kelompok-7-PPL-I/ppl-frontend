@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useEffect, useCallback } from "react";
 import "./page.css";
 import { createClient } from '@/utils/supabase/client';
@@ -431,7 +432,9 @@ export default function AdminProductsPage() {
               ) : pageItems.map((p, idx) => (
                 <tr key={p.id}>
                   <td>{(safePage - 1) * PER_PAGE + idx + 1}.</td>
-                  <td className="td-name">{p.nama}</td>
+                  <td className="td-name">
+                    <Link href={`/admin/products/${p.id}`} className="hover:underline" title="Lihat detail">{p.nama}</Link>
+                  </td>
                   <td>
                     {p.isPromo && p.hargaPromo ? (
                       <>
