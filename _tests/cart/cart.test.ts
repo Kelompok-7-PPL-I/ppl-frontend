@@ -104,7 +104,7 @@ describe("Unit 4A — GET /api/cart (Ambil Keranjang)", () => {
     const res = await GET(makeRequest("GET", "http://localhost/api/cart"));
     const body = await res.json();
 
-    expect(res.status).toBe(999);
+    expect(res.status).toBe(200);
     expect(body).toEqual([]);
   });
 
